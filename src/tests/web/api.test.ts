@@ -166,12 +166,12 @@ describe("dashboard API", () => {
     expect((await call("/me", { cookie })).status).toBe(401);
   });
 
-  it("the MCP endpoint and the old pages still work behind Hono", async () => {
+  it("the MCP endpoint and OAuth discovery work behind Hono; the server draws no pages", async () => {
     expect((await fetch(`${stack.base}/healthz`)).status).toBe(200);
     expect((await fetch(`${stack.base}/mcp`, { method: "POST" })).status).toBe(401);
     const meta = await fetch(`${stack.base}/.well-known/oauth-protected-resource`);
     expect(meta.status).toBe(200);
-    expect((await fetch(`${stack.base}/approvals`, { headers: { cookie: ownerCookie } })).status).toBe(200);
+    for (const page of ["/", "/approvals", "/connections", "/settings/automation", "/authorize", "/privacy"]) expect((await fetch(`${stack.base}${page}`, { headers: { cookie: ownerCookie } })).status, page).toBe(404);
     expect((await fetch(`${stack.base}/nope`)).status).toBe(404);
     expect((await fetch(`${stack.base}/healthz`)).headers.get("x-request-id")).toBeTruthy();
   });

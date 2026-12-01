@@ -4,7 +4,6 @@ import { CELL_MAX, diffVersions, longestFieldValue } from "../../platforms/gtm/d
 import { SERVER_WS_DESCRIPTION } from "../../platforms/gtm/client";
 import type { GtmTag, GtmVersion } from "../../platforms/gtm/types";
 import type { ChangeSet } from "../../policy/change-set";
-import { changeTableForTest } from "../../web/routes";
 import { FakeGtm, type GtmHarness, gtmHarness, seedContainer } from "./support/fake-gtm";
 
 let f: FakeGtm;
@@ -198,10 +197,8 @@ describe("publish_gtm_version", () => {
     expect(r.approval!.summary).toContain('Added custom HTML tag "Meta Pixel - v2" runs on pages matched by All pages (custom) (32); hosts found: connect.facebook.net');
     expect(r.approval!.summary).toContain("to roll back, publish version 41 again");
     expect(r.approval!.change_set!.changes).toContainEqual(expect.objectContaining({ field: "parameter.html", after: "<script src='https://connect.facebook.net/x.js'></script>" }));
-    // the approval page renders every row with the code escaped
-    const page = changeTableForTest(r.approval!.change_set as ChangeSet, "destructive");
-    expect(page).toContain("&lt;script src=");
-    expect(page).not.toContain("<script src=");
+    // the approval carries every row, the code as raw data (the dashboard escapes it when it renders)
+    expect((r.approval!.change_set as ChangeSet).changes.some((c) => c.after === "<script src='https://connect.facebook.net/x.js'></script>")).toBe(true);
     const done = await approve(r.approval!.approval_id);
     expect(done.status).toBe("executed");
     expect(f.writes()).toEqual([expect.objectContaining({ method: "POST", path: "accounts/1/containers/2/versions/42:publish", query: { fingerprint: "fp-42" }, body: undefined })]);

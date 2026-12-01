@@ -34,22 +34,12 @@ describe("public compliance pages & Meta data deletion callback", () => {
     expect(cfg.issuer).toBe("https://myads.example");
   });
 
-  it("serves unauthenticated /, /privacy, /terms, and /data-deletion with security headers", async () => {
-    for (const [path, needle] of [
-      ["/", "JackOfAds Test"],
-      ["/", "/privacy"],
-      ["/privacy", "Google API Services User Data Policy"],
-      ["/privacy", "privacy@jackofads.test"],
-      ["/terms", "Terms of Service"],
-      ["/data-deletion", "Data Deletion"],
-    ] as const) {
-      const res = await fetch(`${stack.base}${path}`);
-      expect(res.status, path).toBe(200);
-      expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
-      expect(res.headers.get("x-frame-options")).toBe("DENY");
-      const html = await res.text();
-      expect(html).toContain(needle);
-    }
+  it("the public info the web app's legal pages show comes from the config, without a session", async () => {
+    // The pages themselves (/privacy, /terms, /data-deletion) are rendered by the web app (apps/web/app/(legal)).
+    const info = (await (await fetch(`${stack.base}/api/public/info`)).json()) as Record<string, unknown>;
+    expect(info).toMatchObject({ appName: "JackOfAds Test", supportEmail: "privacy@jackofads.test", issuer: stack.base });
+    // The server no longer draws these pages.
+    for (const path of ["/", "/privacy", "/terms"]) expect((await fetch(`${stack.base}${path}`)).status, path).toBe(404);
   });
 
   it("rejects tampered or malformed Meta signed_request payloads", async () => {
@@ -66,7 +56,7 @@ describe("public compliance pages & Meta data deletion callback", () => {
     expect((await post(signMetaRequest(metaSecret, { algorithm: "HMAC-SHA256" }))).status).toBe(400);
   });
 
-  it("verifies signed_request, revokes matching Meta connections & accounts, and renders confirmation status", async () => {
+  it("verifies signed_request, revokes matching Meta connections & accounts, and reports confirmation status", async () => {
     const t = await seedTenant(h.db, "MetaDel", "owner");
     const targetConnId = (await seedAccount(h.db, t.tenant.id, "meta_ads", "write", "active", "act_111")).connectionId;
     const otherUserConnId = (await seedAccount(h.db, t.tenant.id, "meta_ads", "write", "active", "act_222")).connectionId;
@@ -95,11 +85,13 @@ describe("public compliance pages & Meta data deletion callback", () => {
     const [keptGads] = await h.db.select().from(schema.platformConnection).where(eq(schema.platformConnection.id, gadsConnId));
     expect(keptGads?.status).toBe("active");
 
-    // Confirmation status URL confirms completion without exposing tenant/user ids
-    const statusHtml = await (await fetch(body.url)).text();
-    expect(statusHtml).toContain("Status: Completed");
-    expect(statusHtml).toContain(body.confirmation_code);
-    expect(statusHtml).not.toContain(t.tenant.id);
-    expect(statusHtml).not.toContain("fb-user-42");
+    // The status page Meta links to (the web app's /data-deletion?code=…) reads this: completion, without tenant or user ids.
+    const statusRes = await fetch(`${stack.base}/api/public/data-deletion-status?code=${encodeURIComponent(body.confirmation_code)}`);
+    const status = (await statusRes.json()) as { code: string; completedAt: string | null };
+    expect(status.code).toBe(body.confirmation_code);
+    expect(status.completedAt).toEqual(expect.any(String));
+    const raw = JSON.stringify(status);
+    expect(raw).not.toContain(t.tenant.id);
+    expect(raw).not.toContain("fb-user-42");
   });
 });

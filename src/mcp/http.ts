@@ -43,8 +43,9 @@ async function readBody(req: IncomingMessage, max: number): Promise<unknown> {
  * HTTP surface:
  *  - /mcp: the MCP resource server (Streamable HTTP, stateless). Requires an OAuth access token or API token.
  *  - /api: JSON for the dashboard (src/web/api.ts). Browser session cookie only; writes also need a same-origin JSON request.
- *  - OAuth discovery/registration/authorize/token/revoke for MCP clients, and the human web pages (login, approvals,
- *    connections), are handled by WebRoutes.
+ *  - OAuth discovery/registration/token/revoke for MCP clients, the sign-in form post, the platform connect callback and
+ *    Meta's data deletion callback are handled by WebRoutes. Every page (including the OAuth consent page) is the web app's
+ *    (apps/web), which uses /api.
  * Approvals are never reachable with a bearer token: only a human browser session (with CSRF protection) can decide.
  */
 export function createHttpServer(deps: PipelineDeps, authn: Authenticator, opts: HttpOptions, web: WebRoutes): Server {

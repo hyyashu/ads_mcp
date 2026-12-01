@@ -1,7 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { csrfToken, getSession } from "../../auth/web-session";
 import { schema } from "../../db";
 import { addUser, harness, seedAccount, seedTenant, setPassword, startStack, token, type Harness, type Stack } from "../support/helpers";
 
@@ -46,18 +45,16 @@ const call = async (c: Client, name: string, args: Record<string, unknown>) => {
   return { r, env: r.structuredContent as Env2 };
 };
 
-/** A human decides in the browser: log in, open the page, submit its CSRF-protected form. */
+/**
+ * A human decides in the browser: sign in, then the dashboard sends the decision to POST /api/approvals/:id/decide (session
+ * cookie, same-origin JSON). Returns the new status, the server's error message, or the HTTP status when there is no body.
+ */
 async function decide(e: Env, email: string | null, id: string, decision: string) {
-  if (!email) {
-    const r = await fetch(`${e.base}/approvals/${id}/decision`, { method: "POST", redirect: "manual", headers: { origin: e.base, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ decision }) });
-    return r.status;
-  }
-  const cookie = await e.stack.login(email);
-  // Use the page's own token when the form is shown. Otherwise behave like a user with a VALID session and CSRF token
-  // for their own session who aims the request at an approval they should not be able to decide.
-  const csrf = await e.stack.csrfFor(cookie, "/approvals", `/approvals/${id}/decision`).catch(async () => csrfToken((await getSession(e.h.db, cookie))!, `approval:${id}`));
-  const r = await fetch(`${e.base}/approvals/${id}/decision`, { method: "POST", redirect: "manual", headers: { cookie, origin: e.base, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ decision, csrf }) });
-  return r.status === 303 ? decodeURIComponent(r.headers.get("location") ?? "") : r.status;
+  const cookie = email ? await e.stack.login(email) : null;
+  const r = await fetch(`${e.base}/api/approvals/${id}/decide`, { method: "POST", headers: { ...(cookie ? { cookie } : {}), origin: e.base, "content-type": "application/json" }, body: JSON.stringify({ decision }) });
+  if (!email) return r.status;
+  const body = (await r.json().catch(() => null)) as { status?: string; error?: string } | null;
+  return body?.status ?? body?.error ?? r.status;
 }
 const statusOf = async (e: Env, tenantId: string, id: string) => (await e.h.approvals.get(tenantId, id))?.status;
 
@@ -250,7 +247,7 @@ describe("write tools and approval", () => {
     const id = e.approval.approval_id as string;
     const exec0 = env.h.calls.execute;
     for (const tok of [env.A.tokens.full, env.B.token]) {
-      const r = await fetch(`${env.base}/approvals/${id}/decision`, { method: "POST", redirect: "manual", headers: { authorization: `Bearer ${tok}`, origin: env.base, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ decision: "approve" }) });
+      const r = await fetch(`${env.base}/api/approvals/${id}/decide`, { method: "POST", headers: { authorization: `Bearer ${tok}`, origin: env.base, "content-type": "application/json" }, body: JSON.stringify({ decision: "approve" }) });
       expect([401, 403]).toContain(r.status);
     }
     expect(await decide(env, null, id, "approve")).toBe(401); // no session

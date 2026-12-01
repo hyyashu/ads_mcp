@@ -22,8 +22,8 @@ export interface AppOptions {
  *  - GET /healthz
  *  - /mcp: the MCP endpoint (unchanged, on the raw Node request)
  *  - /api/*: JSON for the dashboard
- *  - everything else: WebRoutes (OAuth for MCP clients, sign-in, connect callbacks, server-rendered pages), still on the raw
- *    Node request while those routes move to Hono one group at a time.
+ *  - everything else: WebRoutes (OAuth endpoints for MCP clients, the sign-in form post, the connect callback and Meta's data
+ *    deletion callback), on the raw Node request. The server renders no pages: the web app (apps/web) does.
  */
 export function createApp(o: AppOptions) {
   const app = new Hono<AppEnv>();

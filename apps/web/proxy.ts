@@ -8,7 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
 const API_ORIGIN = process.env.JACKOFADS_API_ORIGIN ?? "http://127.0.0.1:8787";
 
 /** Form posts the server handles; GET of these paths is a Next.js page. /data-deletion POST is Meta's data deletion callback. */
-const POST_PATHS = new Set(["/login", "/logout", "/forgot-password", "/data-deletion"]);
+const POST_PATHS = new Set(["/login", "/forgot-password", "/data-deletion"]);
 /** The server's own endpoints (MCP and the OAuth endpoints MCP clients call). The consent page /authorize is a Next.js page. */
 const SERVER_PATHS = new Set(["/mcp", "/register", "/token", "/revoke", "/healthz"]);
 
@@ -28,5 +28,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/connect/:path*", "/.well-known/:path*", "/mcp", "/register", "/token", "/revoke", "/healthz", "/data-deletion", "/login", "/logout", "/forgot-password", "/connections", "/approvals", "/settings/automation"],
+  matcher: ["/api/:path*", "/connect/:path*", "/.well-known/:path*", "/mcp", "/register", "/token", "/revoke", "/healthz", "/data-deletion", "/login", "/forgot-password", "/connections", "/approvals", "/settings/automation"],
 };

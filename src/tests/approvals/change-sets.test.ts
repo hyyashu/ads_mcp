@@ -137,16 +137,13 @@ describe("change sets on real tools", () => {
     }
   });
 
-  it("the approvals page shows the change set escaped, with units and the risk reason", async () => {
+  it("the stored change set carries the values, currency, effect and risk reason the dashboard shows", async () => {
+    // The dashboard (apps/web) renders it with React, which escapes platform text such as "Brand <b>": the data stays raw.
     const r = await kit.run("update_campaign", { campaign_id: "11", daily_budget: 90 });
-    const { changeTableForTest } = await import("../../web/routes");
-    const html = changeTableForTest((await row(r.approval!.approval_id)).changeSet as never);
-    expect(html).toContain("50 USD");
-    expect(html).toContain("90 USD");
-    expect(html).toContain("increase spend");
-    expect(html).toContain("Brand &lt;b&gt;");
-    expect(html).not.toContain("<b>");
-    expect(html).toContain("Risk: effects: increase_spend");
-    expect(changeTableForTest(null)).toBe("");
+    const cs = (await row(r.approval!.approval_id)).changeSet as { currency_code: string; risk_reason: string; changes: { name: string; before: number; after: number; effect: string }[] };
+    expect(cs.currency_code).toBe("USD");
+    expect(cs.changes[0]).toMatchObject({ before: 50, after: 90, effect: "increase_spend" });
+    expect(cs.changes[0]!.name).toContain("Brand <b>");
+    expect(cs.risk_reason).toContain("effects: increase_spend");
   });
 });

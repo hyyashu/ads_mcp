@@ -49,7 +49,10 @@ async function register(extra: Record<string, unknown> = {}, uris: string[] = ["
   return { status: r.status, body: (await r.json()) as Record<string, any>, headers: r.headers };
 }
 
-/** Runs the whole browser flow up to the redirect carrying the code. */
+/**
+ * Runs the whole browser flow up to the redirect carrying the code: the web app's /authorize page reads the request from
+ * GET /api/oauth/authorize and sends the person's decision to POST /api/oauth/authorize, which returns where to go next.
+ */
 async function getCode(opts: { email?: string; scope?: string | null; client?: string; redirect?: string; challenge: string; state?: string; access?: "read" | "write" }) {
   const cookie = await st.login(opts.email ?? owner.email);
   const params = new URLSearchParams({
@@ -57,11 +60,11 @@ async function getCode(opts: { email?: string; scope?: string | null; client?: s
     state: opts.state ?? "xyz", scope: opts.scope ?? "ads:read", resource: `${st.base}/mcp`,
   });
   if (opts.scope === null) params.delete("scope");
-  const page = await fetch(`${st.base}/authorize?${params}`, { headers: { cookie } });
-  const html = await page.text();
-  const csrf = html.split('action="/authorize"')[1]?.match(/name="csrf" value="([^"]+)"/)?.[1];
-  const res = await fetch(`${st.base}/authorize`, { method: "POST", redirect: "manual", headers: { cookie, origin: st.base, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...Object.fromEntries(params), csrf: csrf ?? "", decision: "allow", ...(opts.access ? { access: opts.access } : {}) }) });
-  return { page, html, res, location: res.headers.get("location") ? new URL(res.headers.get("location")!) : null };
+  const page = await fetch(`${st.base}/api/oauth/authorize?${params}`, { headers: { cookie } });
+  const info = (await page.json()) as { client?: { name: string }; canChooseAccess?: boolean; redirect?: string; error?: string };
+  const res = await fetch(`${st.base}/api/oauth/authorize`, { method: "POST", headers: { cookie, origin: st.base, "content-type": "application/json" }, body: JSON.stringify({ params: Object.fromEntries(params), decision: "allow", ...(opts.access ? { access: opts.access } : {}) }) });
+  const redirect = ((await res.json()) as { redirect?: string }).redirect;
+  return { page, info, res, location: redirect ? new URL(redirect) : null };
 }
 
 async function tokenCall(body: Record<string, string>) {
@@ -241,15 +244,14 @@ describe("SSRF defences", () => {
 });
 
 describe("authorization code flow with PKCE", () => {
-  it("unauthenticated users are sent to log in, then returned to the authorize request", async () => {
+  it("the consent API needs a signed-in person", async () => {
     const reg = await register();
     const p = pkce();
     const q = new URLSearchParams({ client_id: reg.body.client_id, redirect_uri: "https://client.example/cb", response_type: "code", code_challenge: p.challenge, code_challenge_method: "S256" });
-    const r = await fetch(`${st.base}/authorize?${q}`, { redirect: "manual" });
-    expect(r.status).toBe(303);
-    const loc = r.headers.get("location")!;
-    expect(loc.startsWith("/login?next=")).toBe(true);
-    expect(decodeURIComponent(loc)).toContain(reg.body.client_id);
+    // The consent API needs a session; the web app's /authorize page then sends the person to /login?next=/authorize?...
+    // (apps/web/app/(auth)/authorize/page.tsx) and back to the same request after signing in.
+    const r = await fetch(`${st.base}/api/oauth/authorize?${q}`);
+    expect(r.status).toBe(401);
   });
 
   it("completes: consent -> code -> tokens -> an authenticated MCP call", async () => {
@@ -271,7 +273,7 @@ describe("authorization code flow with PKCE", () => {
   it("returns state and iss on the redirect, and the consent page names the client", async () => {
     const reg = await register({ client_name: "Acme Agent" });
     const got = await getCode({ client: reg.body.client_id, challenge: pkce().challenge, state: "state-123" });
-    expect(got.html).toContain("Acme Agent");
+    expect(got.info.client?.name).toBe("Acme Agent");
     expect(got.location!.searchParams.get("state")).toBe("state-123");
     expect(got.location!.searchParams.get("iss")).toBe(st.base);
     expect(got.location!.searchParams.get("code")).toMatch(/^mcpac_/);
@@ -289,12 +291,11 @@ describe("authorization code flow with PKCE", () => {
   it("the consent page offers read only or read and propose changes, with changes pre-selected", async () => {
     const reg = await register();
     const got = await getCode({ client: reg.body.client_id, challenge: pkce().challenge, scope: "ads:read ads:write" });
-    expect(got.html).toMatch(/name="access" value="write" checked/);
-    expect(got.html).toMatch(/name="access" value="read"/);
+    expect(got.info.canChooseAccess).toBe(true); // the page pre-selects "read and propose changes"
     const ro = await getCode({ client: reg.body.client_id, challenge: pkce().challenge, scope: "ads:read" });
-    expect(ro.html).not.toContain('name="access"'); // nothing to choose when only read was requested
+    expect(ro.info.canChooseAccess).toBe(false); // nothing to choose when only read was requested
     const mem = await getCode({ client: reg.body.client_id, challenge: pkce().challenge, scope: "ads:read ads:write", email: member.email });
-    expect(mem.html).not.toContain('name="access"'); // members only ever get read
+    expect(mem.info.canChooseAccess).toBe(false); // members only ever get read
   });
 
   it("grants what the person chose: write by default, read only when they pick it", async () => {
@@ -319,16 +320,14 @@ describe("authorization code flow with PKCE", () => {
     expect(roleScopes("member")).toEqual(["ads:read"]);
   });
 
-  it("escapes client-controlled text on the consent page (no script injection)", async () => {
+  it("client-controlled text reaches the consent page only as JSON data (the web app escapes it when rendering)", async () => {
+    // The page itself (apps/web/app/(auth)/authorize) renders with React, which escapes text, and refuses framing
+    // (X-Frame-Options DENY and CSP frame-ancestors 'none', set in apps/web/next.config.ts).
     const reg = await register({ client_name: "<script>alert(1)</script>" });
     const got = await getCode({ client: reg.body.client_id, challenge: pkce().challenge });
-    expect(got.html).not.toContain("<script>alert(1)</script>");
-    expect(got.html).toContain("&lt;script&gt;");
-    expect(got.page.headers.get("x-frame-options")).toBe("DENY");
-    expect(got.page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
-    // "no-referrer" makes browsers send `Origin: null` on same-origin form POSTs, so every form fails the
-    // origin check. "same-origin" keeps the real Origin and still sends no referrer to other sites.
-    expect(got.page.headers.get("referrer-policy")).toBe("same-origin");
+    expect(got.page.headers.get("content-type")).toMatch(/^application\/json/);
+    expect(got.info.client?.name).toBe("<script>alert(1)</script>");
+    expect(got.page.headers.get("cache-control")).toBe("no-store");
   });
 });
 
@@ -337,16 +336,19 @@ describe("authorization request validation", () => {
     const reg = await register();
     return { client_id: reg.body.client_id as string, redirect_uri: "https://client.example/cb", response_type: "code", code_challenge: pkce().challenge, code_challenge_method: "S256", state: "s1" };
   };
+  /** The consent API's verdict: 400 with an error page message, or a redirect (to the client) the browser is sent to. */
   const ask = async (q: Record<string, string>) => {
     const cookie = await st.login(owner.email);
-    return fetch(`${st.base}/authorize?${new URLSearchParams(q)}`, { redirect: "manual", headers: { cookie } });
+    const r = await fetch(`${st.base}/api/oauth/authorize?${new URLSearchParams(q)}`, { headers: { cookie } });
+    const body = (await r.json()) as { redirect?: string; error?: string };
+    return { status: r.status, redirect: body.redirect ?? null };
   };
 
   it("never redirects to an unregistered redirect URI; shows an error page instead", async () => {
     const q = await base();
     const r = await ask({ ...q, redirect_uri: "https://evil.example/cb" });
     expect(r.status).toBe(400);
-    expect(r.headers.get("location")).toBeNull();
+    expect(r.redirect).toBeNull();
   });
 
   it("unknown client -> error page", async () => {
@@ -359,41 +361,38 @@ describe("authorization request validation", () => {
     delete noChallenge.code_challenge;
     for (const [bad, expected] of [[noChallenge, "invalid_request"], [{ ...q, code_challenge_method: "plain" }, "invalid_request"], [{ ...q, code_challenge: "short" }, "invalid_request"]] as const) {
       const r = await ask(bad);
-      expect(r.status).toBe(303);
-      expect(new URL(r.headers.get("location")!).searchParams.get("error")).toBe(expected);
+      expect(r.status).toBe(200);
+      expect(new URL(r.redirect!).searchParams.get("error")).toBe(expected);
     }
   });
 
   it("rejects wrong response_type, a foreign resource, and unknown scopes (errors go to the validated redirect URI)", async () => {
     const q = await base();
-    const err = async (extra: Record<string, string>) => new URL((await ask({ ...q, ...extra })).headers.get("location")!).searchParams.get("error");
+    const err = async (extra: Record<string, string>) => new URL((await ask({ ...q, ...extra })).redirect!).searchParams.get("error");
     expect(await err({ response_type: "token" })).toBe("unsupported_response_type");
     expect(await err({ resource: "https://other.example/mcp" })).toBe("invalid_target");
     expect(await err({ scope: "ads:read admin" })).toBe("invalid_scope");
     expect(await err({ scope: "ads:approve" })).toBe("invalid_scope"); // approval is never grantable to a client
   });
 
-  it("consent POST needs a valid CSRF token and a same-origin request", async () => {
-    const reg = await register();
+  it("allowing needs a same-origin JSON request from a signed-in person (CSRF)", async () => {
     const q = await base();
     const cookie = await st.login(owner.email);
-    const body = new URLSearchParams({ ...q, client_id: reg.body.client_id, decision: "allow", csrf: "forged" });
-    const noCsrf = await fetch(`${st.base}/authorize`, { method: "POST", redirect: "manual", headers: { cookie, origin: st.base, "content-type": "application/x-www-form-urlencoded" }, body });
-    expect(noCsrf.status).toBe(403);
-    const goodCsrf = csrfToken((await (await import("../../auth/web-session")).getSession(h.db, cookie))!, "consent");
-    const crossOrigin = await fetch(`${st.base}/authorize`, { method: "POST", redirect: "manual", headers: { cookie, origin: "https://evil.example", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...q, client_id: reg.body.client_id, decision: "allow", csrf: goodCsrf }) });
-    expect(crossOrigin.status).toBe(403);
-    const noOrigin = await fetch(`${st.base}/authorize`, { method: "POST", redirect: "manual", headers: { cookie, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...q, client_id: reg.body.client_id, decision: "allow", csrf: goodCsrf }) });
-    expect(noOrigin.status).toBe(403);
+    const body = JSON.stringify({ params: q, decision: "allow" });
+    const post = (headers: Record<string, string>, b: string = body) => fetch(`${st.base}/api/oauth/authorize`, { method: "POST", headers, body: b });
+    expect((await post({ cookie, origin: "https://evil.example", "content-type": "application/json" })).status).toBe(403);
+    expect((await post({ cookie, "content-type": "application/json" })).status).toBe(403); // no Origin
+    // A cross-site HTML form can only send form encodings: refused.
+    expect((await post({ cookie, origin: st.base, "content-type": "application/x-www-form-urlencoded" }, new URLSearchParams({ ...q, decision: "allow" }).toString())).status).toBe(415);
+    expect((await post({ origin: st.base, "content-type": "application/json" })).status).toBe(401); // no session
   });
 
   it("deny sends access_denied to the client", async () => {
     const reg = await register();
     const cookie = await st.login(owner.email);
     const q = { client_id: reg.body.client_id, redirect_uri: "https://client.example/cb", response_type: "code", code_challenge: pkce().challenge, code_challenge_method: "S256", state: "d1" };
-    const csrf = csrfToken((await (await import("../../auth/web-session")).getSession(h.db, cookie))!, "consent");
-    const r = await fetch(`${st.base}/authorize`, { method: "POST", redirect: "manual", headers: { cookie, origin: st.base, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...q, csrf, decision: "deny" }) });
-    const u = new URL(r.headers.get("location")!);
+    const r = await fetch(`${st.base}/api/oauth/authorize`, { method: "POST", headers: { cookie, origin: st.base, "content-type": "application/json" }, body: JSON.stringify({ params: q, decision: "deny" }) });
+    const u = new URL(((await r.json()) as { redirect: string }).redirect);
     expect(u.searchParams.get("error")).toBe("access_denied");
     expect(u.searchParams.get("state")).toBe("d1");
     expect(u.searchParams.get("code")).toBeNull();
@@ -545,7 +544,7 @@ describe("human login and sessions", () => {
       const r = await post("/login", { email: owner.email, password: PASSWORD, next });
       expect(r.headers.get("location")).toBe("/");
     }
-    expect((await post("/login", { email: owner.email, password: PASSWORD, next: "/approvals" })).headers.get("location")).toBe("/approvals");
+    expect((await post("/login", { email: owner.email, password: PASSWORD, next: "/dashboard/approvals" })).headers.get("location")).toBe("/dashboard/approvals");
   });
 
   it("sets an HttpOnly, SameSite session cookie (Secure over https)", async () => {
@@ -557,13 +556,14 @@ describe("human login and sessions", () => {
     expect(clearCookie(false)).toMatch(/Max-Age=0/);
   });
 
-  it("logout needs CSRF and really ends the session", async () => {
+  it("logout needs a same-origin request and really ends the session", async () => {
     const cookie = await st.login(owner.email);
-    expect((await post("/logout", { csrf: "forged" }, { cookie })).headers.get("set-cookie")).toMatch(/Max-Age=0/); // clears the cookie either way
-    expect((await fetch(`${st.base}/approvals`, { redirect: "manual", headers: { cookie } })).status).toBe(200); // forged logout did not end it
-    const csrf = await st.csrfFor(cookie, "/approvals", "/logout");
-    await post("/logout", { csrf }, { cookie });
-    expect((await fetch(`${st.base}/approvals`, { redirect: "manual", headers: { cookie } })).status).toBe(303); // now sent to /login
+    const logout = (origin: string) => fetch(`${st.base}/api/auth/logout`, { method: "POST", headers: { cookie, origin, "content-type": "application/json" }, body: "{}" });
+    expect((await logout("https://evil.example")).status).toBe(403);
+    expect((await fetch(`${st.base}/api/me`, { headers: { cookie } })).status).toBe(200); // a cross-site logout did not end it
+    const out = await logout(st.base);
+    expect(out.headers.get("set-cookie")).toMatch(/Max-Age=0/);
+    expect((await fetch(`${st.base}/api/me`, { headers: { cookie } })).status).toBe(401);
   });
 
   it("CSRF tokens are per-purpose and session-bound", () => {

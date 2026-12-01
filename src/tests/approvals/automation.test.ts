@@ -167,7 +167,7 @@ describe("automation rules through the pipeline", () => {
 });
 
 // ----------------------------------------------------------------------------------- settings page
-describe("automation settings page", () => {
+describe("automation rules API (the dashboard's Automation rules page)", () => {
   let stack: Stack;
   let ownerEmail: string, adminEmail: string;
   beforeAll(async () => {
@@ -179,35 +179,38 @@ describe("automation settings page", () => {
   });
   afterAll(() => stack.close());
 
-  const post = (cookie: string, fields: Record<string, string>) =>
-    fetch(`${stack.base}/settings/automation`, { method: "POST", redirect: "manual", headers: { cookie, origin: stack.base, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
-
-  it("an owner saves rules with a CSRF token; the page then shows them", async () => {
-    const cookie = await stack.login(ownerEmail);
-    const csrf = await stack.csrfFor(cookie, "/settings/automation", 'action="/settings/automation"');
-    const res = await post(cookie, { csrf, pause: "1", budget: "1", max_increase_pct: "15", max_increase_amount: "25", max_auto_per_day: "5" });
-    expect(res.status).toBe(303);
-    expect(await loadRules(kit.db, kit.tenantId)).toEqual({ pause: { enabled: true }, budget: { enabled: true, max_increase_pct: 15, max_increase_amount: 25, allow_decrease: false }, max_auto_per_day: 5 });
-    const html = await (await fetch(`${stack.base}/settings/automation`, { headers: { cookie } })).text();
-    expect(html).toContain('name="pause" value="1" checked');
-    expect(html).toContain('value="15"');
+  /** The dashboard saves rules with PUT /api/automation: session cookie, same-origin JSON. */
+  const put = (cookie: string, rules: unknown, origin = stack.base) =>
+    fetch(`${stack.base}/api/automation`, { method: "PUT", headers: { cookie, origin, "content-type": "application/json" }, body: JSON.stringify(rules) });
+  const rulesWith = (o: Partial<{ pause: boolean; budget: boolean; pct: number; amount: number; max: number }>) => ({
+    pause: { enabled: !!o.pause },
+    budget: { enabled: !!o.budget, max_increase_pct: o.pct ?? 0, max_increase_amount: o.amount ?? 0, allow_decrease: false },
+    max_auto_per_day: o.max ?? 20,
   });
 
-  it("refuses without CSRF, from another origin, for an admin, and for out-of-range values", async () => {
+  it("an owner saves rules; reading them back shows them", async () => {
     const cookie = await stack.login(ownerEmail);
-    expect((await post(cookie, { pause: "1" })).status).toBe(403);
-    const csrf = await stack.csrfFor(cookie, "/settings/automation", 'action="/settings/automation"');
-    const cross = await fetch(`${stack.base}/settings/automation`, { method: "POST", redirect: "manual", headers: { cookie, origin: "https://evil.example", "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ csrf, pause: "1" }) });
-    expect(cross.status).toBe(403);
-    const bad = await post(cookie, { csrf, budget: "1", max_increase_pct: "500", max_increase_amount: "1", max_auto_per_day: "1" });
-    expect(decodeURIComponent(bad.headers.get("location") ?? "")).toContain("Not saved");
+    const res = await put(cookie, rulesWith({ pause: true, budget: true, pct: 15, amount: 25, max: 5 }));
+    expect(res.status).toBe(200);
+    expect(await loadRules(kit.db, kit.tenantId)).toEqual({ pause: { enabled: true }, budget: { enabled: true, max_increase_pct: 15, max_increase_amount: 25, allow_decrease: false }, max_auto_per_day: 5 });
+    const read = (await (await fetch(`${stack.base}/api/automation`, { headers: { cookie } })).json()) as { rules: unknown; canEdit: boolean };
+    expect(read.canEdit).toBe(true);
+    expect(read.rules).toEqual(await loadRules(kit.db, kit.tenantId));
+  });
+
+  it("refuses a form post, another origin, an admin, and out-of-range values", async () => {
+    const cookie = await stack.login(ownerEmail);
+    const form = await fetch(`${stack.base}/api/automation`, { method: "PUT", headers: { cookie, origin: stack.base, "content-type": "application/x-www-form-urlencoded" }, body: "pause=1" });
+    expect(form.status).toBe(415);
+    expect((await put(cookie, rulesWith({ pause: true }), "https://evil.example")).status).toBe(403);
+    const bad = await put(cookie, rulesWith({ budget: true, pct: 500, amount: 1, max: 1 }));
+    expect(bad.status).toBe(400);
 
     await setRules(DEFAULT_RULES);
     const adminCookie = await stack.login(adminEmail);
-    const adminHtml = await (await fetch(`${stack.base}/settings/automation`, { headers: { cookie: adminCookie } })).text();
-    expect(adminHtml).toContain("Only an owner can change these rules.");
-    const adminCsrf = await stack.csrfFor(adminCookie, "/settings/automation", 'action="/settings/automation"');
-    expect((await post(adminCookie, { csrf: adminCsrf, pause: "1", max_auto_per_day: "5" })).status).toBe(403);
+    const adminRead = (await (await fetch(`${stack.base}/api/automation`, { headers: { cookie: adminCookie } })).json()) as { canEdit: boolean };
+    expect(adminRead.canEdit).toBe(false);
+    expect((await put(adminCookie, rulesWith({ pause: true, max: 5 }))).status).toBe(403);
     expect((await loadRules(kit.db, kit.tenantId)).pause.enabled).toBe(false);
   });
 

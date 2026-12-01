@@ -164,12 +164,10 @@ export interface Stack {
   cipher: CredentialCipher;
   /** Logs in through the real /login form and returns the session cookie. */
   login(email: string, pw?: string): Promise<string>;
-  /** Reads a hidden csrf input for a form whose action matches, from a page the user can see. */
-  csrfFor(cookie: string, pagePath: string, actionContains: string): Promise<string>;
   close(): Promise<void>;
 }
 
-/** The whole HTTP stack (MCP endpoint, OAuth server, web pages) on an ephemeral port. */
+/** The whole HTTP stack (MCP endpoint, OAuth server, sign-in and the dashboard API) on an ephemeral port. */
 export async function startStack(h: Harness, o: { platformCfg?: Partial<PlatformOAuthConfig>; fetch?: FetchLike; allowedOrigins?: string[]; fetchClientMetadata?: (u: string) => Promise<unknown>; limiters?: Partial<{ login: Limiter; loginAccount: Limiter; register: Limiter; token: Limiter }> } = {}): Promise<Stack> {
   const config: AppConfig = { port: 0, issuer: "http://127.0.0.1:0", resource: "http://127.0.0.1:0/mcp", secureCookies: false, trustProxy: false, allowedOrigins: o.allowedOrigins ?? ["https://allowed.example"], rateLimitStore: "memory" };
   const cipher = testCipher();
@@ -194,13 +192,6 @@ export async function startStack(h: Harness, o: { platformCfg?: Partial<Platform
       const cookie = res.headers.get("set-cookie")?.split(";")[0];
       if (!cookie) throw new Error(`login failed: ${res.status} ${res.headers.get("location")}`);
       return cookie;
-    },
-    async csrfFor(cookie, pagePath, actionContains) {
-      const html = await (await fetch(`${base}${pagePath}`, { headers: { cookie } })).text();
-      const forms = html.split("<form").filter((f) => f.includes(actionContains));
-      const m = forms[0]?.match(/name="csrf" value="([^"]+)"/);
-      if (!m) throw new Error(`no csrf for ${actionContains} on ${pagePath}`);
-      return m[1]!;
     },
     close: () => new Promise<void>((r) => server.close(() => r())),
   };

@@ -205,75 +205,71 @@ describe("links on the Connections page", () => {
   });
   afterAll(() => stack.close());
 
-  const post = (cookie: string, path: string, fields: Record<string, string>, origin = stack.base) =>
-    fetch(`${stack.base}${path}`, { method: "POST", redirect: "manual", headers: { cookie, origin, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(fields) });
-  const msg = (res: Response) => decodeURIComponent(res.headers.get("location") ?? "");
+  /** The dashboard's calls: JSON to /api with the session cookie and this site's Origin. */
+  const api = async (cookie: string, path: string, json?: unknown, origin = stack.base) => {
+    const r = await fetch(`${stack.base}/api${path}`, json === undefined ? { headers: { cookie } } : { method: "POST", headers: { cookie, origin, "content-type": "application/json" }, body: JSON.stringify(json) });
+    return { status: r.status, body: (await r.json().catch(() => ({}))) as Record<string, any> };
+  };
   const links = () => h.db.select().from(schema.accountLink).where(eq(schema.accountLink.tenantId, tenantId));
 
-  it("shows the three product Connect buttons, each with read and write choices", async () => {
+  it("each Google product connects on its own, read or write, through Google's consent", async () => {
     const cookie = await stack.login(ownerEmail);
-    const html = await (await fetch(`${stack.base}/connections`, { headers: { cookie } })).text();
-    for (const [slug, label] of [["gsc", "Search Console"], ["ga4", "Google Analytics"], ["gtm", "Tag Manager"]]) {
-      expect(html).toContain(`action="/connect/${slug}/start"`);
-      expect(html).toContain(`Connect ${label} (read-only)`);
-      expect(html).toContain(`Connect ${label} (allow changes)`);
-    }
-    const start = await post(cookie, "/connect/ga4/start", { csrf: await stack.csrfFor(cookie, "/connections", "/connect/ga4/start"), access: "write" });
-    const google = new URL(start.headers.get("location")!);
+    const conns = await api(cookie, "/connections");
+    for (const p of ["google_search_console", "google_analytics", "google_tag_manager"]) expect(conns.body.available).toContain(p);
+    const start = await api(cookie, "/connections/start", { platform: "google_analytics", access: "write" });
+    const google = new URL(start.body.url);
     expect(google.hostname).toBe("accounts.google.com");
     expect(google.searchParams.get("redirect_uri")).toBe(`${stack.base}/connect/ga4/callback`);
     expect(google.searchParams.get("scope")).toContain("analytics.edit");
   });
 
-  it("an owner links two accounts with a CSRF token; the pair is stored once, ordered, and shown", async () => {
+  it("an owner links two accounts; the pair is stored once, ordered, and listed", async () => {
     const cookie = await stack.login(ownerEmail);
-    const csrf = await stack.csrfFor(cookie, "/connections", 'action="/connections/links"');
-    expect(msg(await post(cookie, "/connections/links", { csrf, account_a: prop, account_b: ads }))).toContain("Linked.");
-    expect(msg(await post(cookie, "/connections/links", { csrf, account_a: ads, account_b: prop }))).toContain("already linked");
+    expect((await api(cookie, "/links", { account_a: prop, account_b: ads })).status).toBe(200);
+    const again = await api(cookie, "/links", { account_a: ads, account_b: prop });
+    expect(again.status).toBe(409);
+    expect(again.body.error).toContain("already linked");
     const rows = await links();
     expect(rows).toHaveLength(1);
     expect(rows[0]!.accountAId < rows[0]!.accountBId).toBe(true);
-    const html = await (await fetch(`${stack.base}/connections`, { headers: { cookie } })).text();
-    expect(html).toContain(`/connections/links/${rows[0]!.id}/remove`);
-    expect(html).toContain("properties/123");
+    const listed = await api(cookie, "/links");
+    expect(listed.body.links).toHaveLength(1);
+    expect([listed.body.links[0].a.externalId, listed.body.links[0].b.externalId]).toContain("properties/123");
   });
 
-  it("refuses without CSRF, from another origin, for members, for the same account, for two of one product, and for another workspace's account", async () => {
+  it("refuses a form post, another origin, members, the same account, two of one product, and another workspace's account", async () => {
     const cookie = await stack.login(ownerEmail);
     const before = (await links()).length;
-    expect((await post(cookie, "/connections/links", { account_a: ads2, account_b: prop })).status).toBe(403);
-    const csrf = await stack.csrfFor(cookie, "/connections", 'action="/connections/links"');
-    expect((await post(cookie, "/connections/links", { csrf, account_a: ads2, account_b: prop }, "https://evil.example")).status).toBe(403);
-    expect(msg(await post(cookie, "/connections/links", { csrf, account_a: ads2, account_b: ads2 }))).toContain("two different accounts");
-    expect(msg(await post(cookie, "/connections/links", { csrf, account_a: ads2, account_b: ads }))).toContain("different products");
-    expect(msg(await post(cookie, "/connections/links", { csrf, account_a: ads2, account_b: foreign }))).toContain("not found in this workspace");
+    const form = await fetch(`${stack.base}/api/links`, { method: "POST", headers: { cookie, origin: stack.base, "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ account_a: ads2, account_b: prop }) });
+    expect(form.status).toBe(415);
+    expect((await api(cookie, "/links", { account_a: ads2, account_b: prop }, "https://evil.example")).status).toBe(403);
+    expect((await api(cookie, "/links", { account_a: ads2, account_b: ads2 })).body.error).toContain("two different accounts");
+    expect((await api(cookie, "/links", { account_a: ads2, account_b: ads })).body.error).toContain("different products");
+    expect((await api(cookie, "/links", { account_a: ads2, account_b: foreign })).body.error).toContain("not found in this workspace");
     expect(await h.db.select().from(schema.accountLink).where(and(eq(schema.accountLink.tenantId, tenantId)))).toHaveLength(before);
 
     const memberCookie = await stack.login(memberEmail);
-    const memberHtml = await (await fetch(`${stack.base}/connections`, { headers: { cookie: memberCookie } })).text();
-    expect(memberHtml).not.toContain('action="/connections/links"');
-    // even with a valid CSRF token for its own session, a member cannot link
-    const { getSession, csrfToken } = await import("../../auth/web-session");
-    const memberCsrf = csrfToken((await getSession(h.db, memberCookie))!, "link");
-    expect(msg(await post(memberCookie, "/connections/links", { csrf: memberCsrf, account_a: ads2, account_b: prop }))).toContain("Only owners and admins");
+    expect((await api(memberCookie, "/links")).body.canManage).toBe(false);
+    const asMember = await api(memberCookie, "/links", { account_a: ads2, account_b: prop });
+    expect(asMember.status).toBe(403);
+    expect(asMember.body.error).toContain("Only owners and admins");
     expect((await links()).length).toBe(before);
   });
 
-  it("removing needs the link's own CSRF token and cannot reach another workspace's link", async () => {
+  it("removing cannot reach another workspace's link", async () => {
     const cookie = await stack.login(ownerEmail);
     // another workspace's link, by id
     const theirAds = (await seedAccount(h.db, otherTenant, "google_ads")).id;
     const [x, y] = theirAds < foreign ? [theirAds, foreign] : [foreign, theirAds];
     const [theirs] = await h.db.insert(schema.accountLink).values({ tenantId: otherTenant, accountAId: x, accountBId: y }).returning();
-    const { getSession, csrfToken } = await import("../../auth/web-session");
-    const session = (await getSession(h.db, cookie))!;
-    expect(msg(await post(cookie, `/connections/links/${theirs!.id}/remove`, { csrf: csrfToken(session, `unlink:${theirs!.id}`) }))).toContain("No such link");
+    const notMine = await api(cookie, `/links/${theirs!.id}/remove`, {});
+    expect(notMine.status).toBe(404);
+    expect(notMine.body.error).toContain("No such link");
     expect(await h.db.select().from(schema.accountLink).where(eq(schema.accountLink.id, theirs!.id))).toHaveLength(1);
 
     const [mine] = await links();
-    expect((await post(cookie, `/connections/links/${mine!.id}/remove`, { csrf: csrfToken(session, "link") })).status).toBe(403); // token for another purpose
-    const csrf = await stack.csrfFor(cookie, "/connections", `/connections/links/${mine!.id}/remove`);
-    expect(msg(await post(cookie, `/connections/links/${mine!.id}/remove`, { csrf }))).toContain("Link removed.");
+    expect((await api(cookie, `/links/${mine!.id}/remove`, {}, "https://evil.example")).status).toBe(403);
+    expect((await api(cookie, `/links/${mine!.id}/remove`, {})).status).toBe(200);
     expect(await links()).toHaveLength(0);
   });
 });
