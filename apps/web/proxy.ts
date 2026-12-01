@@ -7,10 +7,10 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 const API_ORIGIN = process.env.JACKOFADS_API_ORIGIN ?? "http://127.0.0.1:8787";
 
-/** Form posts from the auth pages, and the API. GET /login etc. stay with Next.js (the new pages). */
-const POST_PATHS = new Set(["/login", "/logout", "/forgot-password"]);
-// Includes the server's public legal pages (/privacy, /terms, /data-deletion, which Meta also POSTs to for data deletion).
-const SERVER_PATHS = new Set(["/mcp", "/authorize", "/register", "/token", "/revoke", "/healthz", "/privacy", "/terms", "/data-deletion"]);
+/** Form posts the server handles; GET of these paths is a Next.js page. /data-deletion POST is Meta's data deletion callback. */
+const POST_PATHS = new Set(["/login", "/logout", "/forgot-password", "/data-deletion"]);
+/** The server's own endpoints (MCP and the OAuth endpoints MCP clients call). The consent page /authorize is a Next.js page. */
+const SERVER_PATHS = new Set(["/mcp", "/register", "/token", "/revoke", "/healthz"]);
 
 /** The server's own HTML pages, which it still redirects to (e.g. after connecting an account): show the dashboard instead. */
 const DASHBOARD_PAGES: Record<string, string> = { "/connections": "/dashboard/connections", "/approvals": "/dashboard/approvals", "/settings/automation": "/dashboard/automation" };
@@ -28,5 +28,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*", "/connect/:path*", "/.well-known/:path*", "/mcp", "/authorize", "/register", "/token", "/revoke", "/healthz", "/privacy", "/terms", "/data-deletion", "/login", "/logout", "/forgot-password", "/connections", "/approvals", "/settings/automation"],
+  matcher: ["/api/:path*", "/connect/:path*", "/.well-known/:path*", "/mcp", "/register", "/token", "/revoke", "/healthz", "/data-deletion", "/login", "/logout", "/forgot-password", "/connections", "/approvals", "/settings/automation"],
 };

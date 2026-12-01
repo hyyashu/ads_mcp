@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import * as sample from "./sample";
-import type { Approval, ApiToken, AuditEvent, AutomationRules, Connection, Me, Member, Platform, UsageDay } from "./types";
+import type { AccountLink, Approval, ApiToken, AuditEvent, AutomationRules, Connection, Me, Member, Platform, UsageDay } from "./types";
 
 /**
  * Dashboard data from the JackOfAds server's /api (src/web/api.ts), read with the signed-in user's session cookie.
@@ -57,6 +57,11 @@ export async function getMembers(): Promise<Member[]> {
 export async function getTokens(): Promise<{ tokens: ApiToken[]; canRevoke: boolean }> {
   if (isSample) return { tokens: sample.tokens, canRevoke: true };
   return get("/tokens");
+}
+
+export async function getLinks(): Promise<{ links: AccountLink[]; canManage: boolean }> {
+  if (isSample) return { links: [], canManage: true };
+  return get("/links");
 }
 
 export async function getUsage(): Promise<UsageDay[]> {

@@ -113,6 +113,20 @@ export interface UsageDay {
   errors: number;
 }
 
+export interface LinkedAccount {
+  id: string;
+  platform: Platform;
+  name: string;
+  externalId: string;
+}
+
+export interface AccountLink {
+  id: string;
+  a: LinkedAccount | null;
+  b: LinkedAccount | null;
+  createdAt: string;
+}
+
 export interface Me {
   email: string;
   role: Role;

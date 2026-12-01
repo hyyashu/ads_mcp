@@ -1,12 +1,13 @@
 import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { getConnections, isSample } from "@/lib/dashboard/api";
+import { getConnections, getLinks, isSample } from "@/lib/dashboard/api";
 import { summarizeConnections } from "@/lib/dashboard/connections";
 import { timeAgo } from "@/lib/dashboard/format";
 import { type Platform, PLATFORM_LABEL, PLATFORM_TOOLS } from "@/lib/dashboard/types";
 import { PageHeader } from "../_components/page-header";
 import { PlatformMark } from "../_components/platform-mark";
 import { ConnectButton, DisconnectButton } from "./disconnect-button";
+import { LinksCard } from "./links-card";
 
 export const metadata = { title: "Connections" };
 
@@ -25,7 +26,7 @@ const GOOGLE_PRODUCTS = new Set<Platform>(["google_search_console", "google_anal
 
 export default async function ConnectionsPage({ searchParams }: { searchParams: Promise<{ msg?: string }> }) {
   const { msg } = await searchParams;
-  const { connections, available, canManage } = await getConnections();
+  const [{ connections, available, canManage }, { links, canManage: canLink }] = await Promise.all([getConnections(), getLinks()]);
   const live = !isSample;
   const byPlatform = summarizeConnections(connections);
   const googleAdsConnected = byPlatform.get("google_ads")?.status === "active";
@@ -121,6 +122,12 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           );
         })}
       </div>
+      <LinksCard
+        links={links}
+        accounts={[...byPlatform.entries()].flatMap(([platform, sum]) => sum.accounts.map((a) => ({ id: a.id, platform, name: a.displayName || a.externalId, externalId: a.externalId })))}
+        canManage={canLink}
+        live={live}
+      />
     </>
   );
 }
