@@ -42,6 +42,11 @@ const label = (platform: string) => PLATFORM_LABELS[platform as PlatformKey] ?? 
 export class WebRoutes {
   constructor(private d: WebDeps) {}
 
+  /** Shared with the JSON API (src/web/api.ts), which uses the same database, sessions, approvals and connections. */
+  get deps(): WebDeps {
+    return this.d;
+  }
+
   // ----------------------------------------------------------------- helpers ----
   private ip(req: IncomingMessage): string {
     if (this.d.config.trustProxy) {

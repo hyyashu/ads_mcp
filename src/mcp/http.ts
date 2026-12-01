@@ -9,6 +9,8 @@ import type { WebRoutes } from "../web/routes";
 import { ToolError } from "./errors";
 import type { PipelineDeps } from "./pipeline";
 import { createMcpServer } from "./server";
+import { getRequestListener } from "@hono/node-server";
+import { createApp } from "../web/app";
 
 export interface HttpOptions {
   config: Pick<AppConfig, "issuer" | "allowedOrigins">;
@@ -40,6 +42,7 @@ async function readBody(req: IncomingMessage, max: number): Promise<unknown> {
 /**
  * HTTP surface:
  *  - /mcp: the MCP resource server (Streamable HTTP, stateless). Requires an OAuth access token or API token.
+ *  - /api: JSON for the dashboard (src/web/api.ts). Browser session cookie only; writes also need a same-origin JSON request.
  *  - OAuth discovery/registration/authorize/token/revoke for MCP clients, and the human web pages (login, approvals,
  *    connections), are handled by WebRoutes.
  * Approvals are never reachable with a bearer token: only a human browser session (with CSRF protection) can decide.
@@ -62,21 +65,9 @@ export function createHttpServer(deps: PipelineDeps, authn: Authenticator, opts:
   );
   const challenge = (scope = "ads:read ads:write") => `Bearer realm="ads-mcp", resource_metadata="${opts.config.issuer}/.well-known/oauth-protected-resource", scope="${scope}"`;
 
-  return createServer(async (req, res) => {
-    // Correlation id: accept a well-formed inbound one (from a proxy), otherwise mint one. Returned on every response.
-    const inbound = req.headers["x-request-id"];
-    const requestId = typeof inbound === "string" && /^[A-Za-z0-9._-]{8,64}$/.test(inbound) ? inbound : randomUUID();
-    res.setHeader("x-request-id", requestId);
+  /** The MCP endpoint on Node's raw request/response (the MCP SDK's Node adapter needs them). Unchanged behaviour. */
+  async function handleMcp(req: IncomingMessage, res: ServerResponse, requestId: string): Promise<void> {
     try {
-      const url = new URL(req.url ?? "/", "http://localhost");
-      if (url.pathname === "/healthz") return json(res, 200, { ok: true });
-
-      if (url.pathname !== "/mcp") {
-        if (await web.handle(req, res, url)) return;
-        return json(res, 404, { error: "not found" });
-      }
-
-      // ---- /mcp ----
       const origin = req.headers.origin;
       if (origin && !opts.config.allowedOrigins.includes(origin)) return json(res, 403, { error: "origin not allowed" });
       const cors: Record<string, string> = origin
@@ -103,5 +94,12 @@ export function createHttpServer(deps: PipelineDeps, authn: Authenticator, opts:
       logger.error("http.unhandled", { requestId, error: e });
       if (!res.headersSent) json(res, 500, { error: "internal error" });
     }
-  });
+  }
+
+  // Hono routes everything: /healthz, /mcp (above), the dashboard's JSON /api, and every other path to the existing
+  // WebRoutes (OAuth for MCP clients, sign-in, connect callbacks and the server-rendered pages).
+  const app = createApp({ web, mcp: handleMcp, maxBodyBytes: maxBody });
+  // Node's own Request/Response stay global (the MCP SDK uses them), and request bodies are left for the handlers that read
+  // the raw stream (WebRoutes, the MCP adapter).
+  return createServer(getRequestListener(app.fetch, { overrideGlobalObjects: false, autoCleanupIncoming: false }));
 }

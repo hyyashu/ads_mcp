@@ -19,10 +19,12 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.14",
+    "@hono/node-server": "^2.1.11",
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.4.0",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
     "postgres": "^4.0.0",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
