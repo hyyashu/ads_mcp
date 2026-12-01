@@ -15,7 +15,8 @@
     "inventory:matrix": "tsx scripts/generate-matrix.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "mkdir -p .data && drizzle-kit migrate",
-    "tenant:create": "tsx scripts/create-tenant.ts"
+    "tenant:create": "tsx scripts/create-tenant.ts",
+    "site:catalog": "tsx scripts/export-tool-catalog.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.14",
