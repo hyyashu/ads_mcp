@@ -1,9 +1,12 @@
-/** Platform initial in a disc, until official logos are added. */
+import { BrandLogo, type BrandName } from "@/components/brand/logos";
+
+const KNOWN = new Set<string>(["google_ads", "meta_ads", "google_search_console", "google_analytics", "google_tag_manager", "bing_webmaster"]);
+
+/** The platform's logo in a white disc. */
 export function PlatformMark({ platform, size = 32 }: { platform: string; size?: number }) {
-  const letter: Record<string, string> = { google_ads: "G", meta_ads: "M", google_search_console: "SC", google_analytics: "GA", google_tag_manager: "TM", bing_webmaster: "B" };
   return (
-    <span className="grid shrink-0 place-items-center rounded-full bg-surface-muted font-semibold text-ink" style={{ width: size, height: size, fontSize: size * 0.38 }} aria-hidden="true">
-      {letter[platform] ?? "?"}
+    <span className="grid shrink-0 place-items-center rounded-full border bg-white" style={{ width: size, height: size }} aria-hidden="true">
+      {KNOWN.has(platform) ? <BrandLogo name={platform as BrandName} size={Math.round(size * 0.52)} /> : <span className="text-xs font-semibold text-ink">?</span>}
     </span>
   );
 }

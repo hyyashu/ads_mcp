@@ -19,6 +19,29 @@
   font-size: 12px;
   font-weight: 500;
 }
+.logoRow {
+  display: inline-flex;
+  align-items: center;
+}
+.logoDisc {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: -6px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--brand-tint);
+}
+.logoDisc:first-child {
+  margin-left: 0;
+}
+.agentName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .announceLink {
   color: var(--brand) !important;
   text-decoration: underline;
@@ -407,11 +430,14 @@
 /* Platform row */
 .platformRow {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 24px 48px;
-  flex-wrap: wrap;
+  gap: 20px;
   padding-block: 56px;
+  text-align: center;
+}
+.platformRow br {
+  display: none;
 }
 .platforms {
   list-style: none;
@@ -419,15 +445,22 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(6, auto);
+  justify-content: center;
   gap: 12px;
+  text-align: left;
 }
 .platforms li {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding: 12px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
+}
+.platforms li > span {
+  display: grid;
+  gap: 2px;
 }
 .platformName {
   font-weight: 500;

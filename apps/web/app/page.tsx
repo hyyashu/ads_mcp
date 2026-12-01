@@ -1,6 +1,7 @@
 import { Demo } from "./_components/Demo";
 import { RotatingWord } from "./_components/RotatingWord";
 import s from "./_components/landing.module.css";
+import { BrandLogo, type BrandName } from "@/components/brand/logos";
 
 /** The app (Hono server) lives at the same origin; these paths are served by it. */
 const LOGIN = "/login";
@@ -9,14 +10,19 @@ const SIGNUP = "/signup";
 
 const AGENTS = ["Claude", "ChatGPT", "Cursor", "Claude Code", "Codex"];
 
-const PLATFORMS = [
-  { name: "Google Ads", tools: 219 },
-  { name: "Meta Ads", tools: 61 },
-  { name: "Bing Webmaster", tools: 56 },
-  { name: "Google Analytics 4", tools: 23 },
-  { name: "Search Console", tools: 13 },
-  { name: "Tag Manager", tools: 13 },
+const PLATFORMS: { name: string; logo: BrandName; tools: number }[] = [
+  { name: "Google Ads", logo: "google_ads", tools: 219 },
+  { name: "Meta Ads", logo: "meta_ads", tools: 61 },
+  { name: "Bing Webmaster", logo: "bing_webmaster", tools: 56 },
+  { name: "Google Analytics 4", logo: "google_analytics", tools: 23 },
+  { name: "Search Console", logo: "google_search_console", tools: 13 },
+  { name: "Tag Manager", logo: "google_tag_manager", tools: 13 },
 ];
+
+const AGENT_CARD_LOGOS: Record<string, BrandName[]> = { Claude: ["claude"], ChatGPT: ["chatgpt"], "Cursor and Claude Code": ["cursor", "claude_code"], Codex: ["codex"] };
+
+/** AI apps shown as a row of logos in the announcement bar. */
+const AGENT_LOGOS: BrandName[] = ["claude", "chatgpt", "claude_code", "cursor", "codex"];
 
 const PROBLEMS = [
   { title: "Five dashboards, every day", text: "Google Ads, Meta, Search Console, GA4 and Tag Manager each want their own login, their own reports and their own clicks." },
@@ -61,7 +67,15 @@ export default function Home() {
     <main>
       <div className={s.announce}>
         <span className={s.newPill}>New</span>
-        <span>Ask your AI any Google Ads question with custom queries</span>
+        <span>MCP server: let</span>
+        <span className={s.logoRow} aria-label="Claude, ChatGPT, Claude Code, Cursor and Codex">
+          {AGENT_LOGOS.map((l) => (
+            <span key={l} className={s.logoDisc}>
+              <BrandLogo name={l} size={14} />
+            </span>
+          ))}
+        </span>
+        <span>or any AI agent run your ads</span>
         <a href="#how" className={s.announceLink}>
           See how it works
         </a>
@@ -121,8 +135,11 @@ export default function Home() {
           <ul className={s.platforms} aria-label="Supported platforms">
             {PLATFORMS.map((p) => (
               <li key={p.name}>
-                <span className={s.platformName}>{p.name}</span>
-                <span className="caption">{p.tools} tools</span>
+                <BrandLogo name={p.logo} size={26} />
+                <span>
+                  <span className={s.platformName}>{p.name}</span>
+                  <span className="caption">{p.tools} tools</span>
+                </span>
               </li>
             ))}
           </ul>
@@ -170,16 +187,21 @@ export default function Home() {
             <p className="lead">Add JackOfAds as a connector once. Then just ask, in your own words.</p>
           </div>
           <div className={s.grid3}>
-            {[
+            {(
+              [
               ["Claude", "“Find the 10 keywords with the worst cost per conversion this month and lower their bids by 20%.”"],
               ["ChatGPT", "“Compare Meta and Google spend for last week and tell me where each dollar converted best.”"],
               ["Cursor and Claude Code", "“Check that every landing page in our ads still returns 200 and has the GA4 tag.”"],
               ["Codex", "“Build a Search campaign for our new pricing page with 3 ad groups and a $30 daily budget.”"],
               ["Any MCP client", "Remote MCP with OAuth sign-in. No API keys to paste, no code to host."],
               ["Automation rules", "Let routine changes apply on their own within your limits, while everything else waits."],
-            ].map(([who, prompt]) => (
+              ] as const
+            ).map(([who, prompt]) => (
               <div key={who} className={`card ${s.agentCard}`}>
-                <p className="h4">{who}</p>
+                <p className={`h4 ${s.agentName}`}>
+                  {AGENT_CARD_LOGOS[who]?.map((l) => <BrandLogo key={l} name={l} size={22} />)}
+                  {who}
+                </p>
                 <p className={s.prompt}>{prompt}</p>
               </div>
             ))}

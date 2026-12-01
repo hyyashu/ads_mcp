@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import styles from "./landing.module.css";
+import { BrandLogo } from "@/components/brand/logos";
 
 type Mode = "agent" | "dashboard";
 
@@ -27,7 +28,7 @@ export function Demo() {
             <div className={styles.msgUser}>Which search terms wasted money in the Spring Sale campaign last month? Block the worst ones.</div>
             <div className={styles.msgAgent}>
               <p className={styles.agentHead}>
-                <span className={styles.agentDot} aria-hidden="true" />
+                <BrandLogo name="claude" size={16} />
                 Claude · used <code>analyze_search_terms</code>
               </p>
               <p>
@@ -83,7 +84,7 @@ function ApprovalCard({ decision, onApprove, onReset }: { decision: "pending" | 
     <div className={styles.approval}>
       <div className={styles.apHead}>
         <span className={styles.apLogo} aria-hidden="true">
-          G
+          <BrandLogo name="google_ads" size={18} />
         </span>
         <div>
           <p className={styles.apTitle}>Add 3 negative keywords</p>

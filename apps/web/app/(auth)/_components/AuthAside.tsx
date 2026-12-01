@@ -1,8 +1,21 @@
 import Link from "next/link";
 import { Check, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { BrandLogo, type BrandName } from "@/components/brand/logos";
 
-const WORKS_WITH = ["Claude", "Google Ads", "ChatGPT", "Meta Ads", "Cursor", "Search Console", "Codex", "Google Analytics 4", "Claude Code", "Tag Manager", "Bing Webmaster"];
+const WORKS_WITH: [string, BrandName][] = [
+  ["Claude", "claude"],
+  ["Google Ads", "google_ads"],
+  ["ChatGPT", "chatgpt"],
+  ["Meta Ads", "meta_ads"],
+  ["Cursor", "cursor"],
+  ["Search Console", "google_search_console"],
+  ["Codex", "codex"],
+  ["Google Analytics 4", "google_analytics"],
+  ["Claude Code", "claude_code"],
+  ["Tag Manager", "google_tag_manager"],
+  ["Bing Webmaster", "bing_webmaster"],
+];
 
 /** Left panel of the auth pages: what JackOfAds does, shown as one pending change and the chat that asked for it. */
 export function AuthAside() {
@@ -32,7 +45,9 @@ export function AuthAside() {
           {/* The change it queued */}
           <div className="mt-5 w-[88%] rounded-xl border bg-surface p-4 shadow-elevated">
             <div className="flex items-center gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-muted text-sm font-semibold text-ink">G</span>
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-muted">
+                <BrandLogo name="google_ads" size={16} />
+              </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-ink">Lower bids on 4 keywords</p>
                 <p className="text-xs text-ink-muted">Google Ads · Brand + Generic · Search</p>
@@ -66,8 +81,9 @@ export function AuthAside() {
           <span className="shrink-0 text-[11px] font-medium tracking-wide text-ink-muted uppercase">Works with</span>
           <div className="relative flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_8%,black_92%,transparent)]">
             <div className="flex w-max animate-[marquee_40s_linear_infinite] gap-2 motion-reduce:animate-none">
-              {[...WORKS_WITH, ...WORKS_WITH].map((name, i) => (
-                <span key={i} className="rounded-full border bg-surface px-3 py-1 text-xs font-medium whitespace-nowrap text-ink" aria-hidden={i >= WORKS_WITH.length}>
+              {[...WORKS_WITH, ...WORKS_WITH].map(([name, logo], i) => (
+                <span key={i} className="flex items-center gap-1.5 rounded-full border bg-surface py-1 pr-3 pl-2 text-xs font-medium whitespace-nowrap text-ink" aria-hidden={i >= WORKS_WITH.length}>
+                  <BrandLogo name={logo} size={14} />
                   {name}
                 </span>
               ))}
