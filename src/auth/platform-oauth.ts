@@ -1,5 +1,5 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import type { Db } from "../db";
 import { connectedAccount, platformConnection, platformOauthState } from "../db/schema";
 import { ToolError } from "../mcp/errors";
@@ -473,5 +473,48 @@ export class PlatformOAuth {
     this.onRevoked?.(connectionId);
     await audit(this.db, { tenantId: actor.tenantId, userId: actor.userId, event: "connection.disconnected", refId: connectionId, outcome: revoked ? "revoked_at_platform" : "local_only" });
     return { revokedAtPlatform: revoked };
+  }
+
+  /**
+   * Meta Data Deletion Callback (`POST /data-deletion`). Verifies the `signed_request` HMAC-SHA256 signature with
+   * META_APP_SECRET, revokes/deletes every stored Meta connection and connected Meta account belonging to that Meta
+   * `user_id`, and returns the confirmation URL + code Meta expects.
+   */
+  async revokeByMetaSignedRequest(signedRequest: string): Promise<{ url: string; confirmationCode: string }> {
+    const m = this.cfg.meta;
+    if (!m) throw new ToolError("unsupported", "Meta connections are not configured on this server.");
+    const parts = signedRequest.split(".");
+    if (parts.length !== 2 || !parts[0] || !parts[1]) throw new ToolError("invalid_argument", "Malformed signed_request.");
+    const [sigB64u, payloadB64u] = parts;
+    const expectedSig = createHmac("sha256", m.appSecret).update(payloadB64u).digest();
+    const providedSig = Buffer.from(sigB64u, "base64url");
+    if (providedSig.length !== expectedSig.length || !timingSafeEqual(providedSig, expectedSig)) {
+      throw new ToolError("permission_denied", "Invalid signed_request signature.");
+    }
+    let payload: { algorithm?: unknown; user_id?: unknown };
+    try {
+      payload = JSON.parse(Buffer.from(payloadB64u, "base64url").toString("utf8")) as { algorithm?: unknown; user_id?: unknown };
+    } catch {
+      throw new ToolError("invalid_argument", "Invalid signed_request payload.");
+    }
+    if (String(payload.algorithm ?? "").toUpperCase() !== "HMAC-SHA256") {
+      throw new ToolError("invalid_argument", "Unsupported signed_request algorithm.");
+    }
+    const metaUserId = payload.user_id !== undefined && payload.user_id !== null ? String(payload.user_id).trim() : "";
+    if (!metaUserId) throw new ToolError("invalid_argument", "Missing user_id in signed_request.");
+
+    const confirmationCode = randomUUID();
+    const rows = await this.db
+      .select({ id: platformConnection.id, tenantId: platformConnection.tenantId })
+      .from(platformConnection)
+      .where(and(eq(platformConnection.platform, "meta_ads"), eq(platformConnection.externalUserId, metaUserId), ne(platformConnection.status, "revoked")));
+
+    for (const c of rows) {
+      await this.db.update(platformConnection).set({ status: "revoked", credentialsEnc: "revoked", revokedAt: this.now() }).where(eq(platformConnection.id, c.id));
+      await this.db.delete(connectedAccount).where(and(eq(connectedAccount.connectionId, c.id), eq(connectedAccount.tenantId, c.tenantId)));
+      this.onRevoked?.(c.id);
+      await audit(this.db, { tenantId: c.tenantId, event: "connection.meta_data_deletion", refId: c.id, outcome: confirmationCode });
+    }
+    return { url: `${this.cfg.publicUrl}/data-deletion?code=${encodeURIComponent(confirmationCode)}`, confirmationCode };
   }
 }

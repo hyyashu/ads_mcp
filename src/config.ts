@@ -3,6 +3,8 @@ import { z } from "zod";
 const Env = z.object({
   PORT: z.coerce.number().default(8787),
   PUBLIC_URL: z.string().url().optional(),
+  APP_NAME: z.string().min(1).default("JackOfAds"),
+  SUPPORT_EMAIL: z.string().email().optional(),
   NODE_ENV: z.string().optional(),
   TRUST_PROXY: z.enum(["0", "1"]).default("0"),
   ALLOWED_ORIGINS: z.string().default(""),
@@ -20,6 +22,10 @@ const Env = z.object({
 
 export interface AppConfig {
   port: number;
+  /** Public application name shown on compliance, OAuth consent and landing pages. */
+  appName?: string;
+  /** Public support/privacy contact email shown on /privacy, /terms and /data-deletion. */
+  supportEmail?: string;
   /** Canonical origin. Also the OAuth issuer. */
   issuer: string;
   /** Canonical MCP resource identifier. Access tokens are bound to it. */
@@ -42,6 +48,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (production && !publicUrl.startsWith("https://")) throw new Error("PUBLIC_URL must be https in production");
   const cfg: AppConfig = {
     port: e.PORT,
+    appName: e.APP_NAME,
+    supportEmail: e.SUPPORT_EMAIL,
     issuer: publicUrl,
     resource: `${publicUrl}/mcp`,
     secureCookies: publicUrl.startsWith("https://"),

@@ -10,13 +10,14 @@ import { CONNECT_SLUGS, PLATFORM_LABELS, type PlatformKey, type PlatformOAuth } 
 import { clearCookie, createSession, csrfToken, destroySession, getSession, sessionCookie, verifyCsrf, type WebSession } from "../auth/web-session";
 import type { AppConfig } from "../config";
 import type { Db } from "../db";
-import { accountLink, appUser, approvalRequest, connectedAccount, platformConnection } from "../db/schema";
+import { accountLink, appUser, approvalRequest, auditLog, connectedAccount, platformConnection } from "../db/schema";
 import { ToolError } from "../mcp/errors";
 import { type PipelineDeps, createExecutor } from "../mcp/pipeline";
 import { audit } from "../security/audit";
 import type { ApprovalService } from "../security/approvals";
 import type { Limiter } from "../security/rate-limit";
 import { logger } from "../obs/logger";
+import { renderDataDeletionPage, renderHomePage, renderPrivacyPage, renderTermsPage } from "./compliance";
 import { SECURITY_HEADERS, esc, flash, hidden, page } from "./html";
 
 export interface WebDeps {
@@ -172,9 +173,20 @@ export class WebRoutes {
     if (unlink && method === "POST") return this.removeLink(req, res, unlink[1]!);
     if (path === "/" && method === "GET") {
       const s = await this.session(req);
-      this.html(res, 200, page("ads-mcp", `<p>MCP endpoint: <code>${esc(this.d.config.resource)}</code></p>${s ? "" : `<p><a href="/login">Sign in</a></p>`}`, s ? this.navFor(s) : ""));
+      this.html(res, 200, renderHomePage(this.d.config, !!s, s ? this.navFor(s) : ""));
       return true;
     }
+    if (path === "/privacy" && method === "GET") {
+      const s = await this.session(req);
+      this.html(res, 200, renderPrivacyPage(this.d.config, s ? this.navFor(s) : ""));
+      return true;
+    }
+    if (path === "/terms" && method === "GET") {
+      const s = await this.session(req);
+      this.html(res, 200, renderTermsPage(this.d.config, s ? this.navFor(s) : ""));
+      return true;
+    }
+    if (path === "/data-deletion") return this.dataDeletion(req, res, url);
     return false;
   }
 
@@ -617,6 +629,39 @@ ${admin ? `<form method="post" action="/connections/${esc(c.id)}/disconnect">${h
     if (!gone.length) return back("No such link.");
     await audit(this.d.db, { tenantId: s.tenantId, userId: s.userId, event: "account_link.removed", refId: id });
     return back("Link removed.");
+  }
+
+  // ------------------------------------------------------------- compliance ----
+  private async dataDeletion(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+    const method = req.method ?? "GET";
+    if (method === "GET") {
+      const s = await this.session(req);
+      const code = url.searchParams.get("code")?.trim();
+      let status: { code: string; completedAt: string | null } | undefined;
+      if (code) {
+        const [hit] = await this.d.db
+          .select({ createdAt: auditLog.createdAt })
+          .from(auditLog)
+          .where(and(eq(auditLog.event, "connection.meta_data_deletion"), eq(auditLog.outcome, code)))
+          .limit(1);
+        status = { code, completedAt: hit ? hit.createdAt.toISOString() : null };
+      }
+      this.html(res, 200, renderDataDeletionPage(this.d.config, s ? this.navFor(s) : "", status));
+      return true;
+    }
+    if (method === "POST") {
+      try {
+        const form = await this.readForm(req);
+        const signed = form.get("signed_request") ?? "";
+        const r = await this.platform.revokeByMetaSignedRequest(signed);
+        this.json(res, 200, { url: r.url, confirmation_code: r.confirmationCode });
+      } catch (e) {
+        if (e instanceof ToolError) this.json(res, e.code === "permission_denied" ? 403 : 400, { error: e.message });
+        else this.json(res, 400, { error: "Could not process data deletion request." });
+      }
+      return true;
+    }
+    return false;
   }
 }
 
