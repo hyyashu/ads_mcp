@@ -2,6 +2,7 @@ import { Demo } from "./_components/Demo";
 import { RotatingWord } from "./_components/RotatingWord";
 import s from "./_components/landing.module.css";
 import { BrandLogo, type BrandName } from "@/components/brand/logos";
+import { PLATFORMS as SITE_PLATFORMS, TOOL_COUNT, toolsFor, type PlatformKey } from "@/lib/site/data";
 
 /** The app (Hono server) lives at the same origin; these paths are served by it. */
 const LOGIN = "/login";
@@ -10,14 +11,11 @@ const SIGNUP = "/signup";
 
 const AGENTS = ["Claude", "ChatGPT", "Cursor", "Claude Code", "Codex"];
 
-const PLATFORMS: { name: string; logo: BrandName; tools: number }[] = [
-  { name: "Google Ads", logo: "google_ads", tools: 219 },
-  { name: "Meta Ads", logo: "meta_ads", tools: 61 },
-  { name: "Bing Webmaster", logo: "bing_webmaster", tools: 56 },
-  { name: "Google Analytics 4", logo: "google_analytics", tools: 23 },
-  { name: "Search Console", logo: "google_search_console", tools: 13 },
-  { name: "Tag Manager", logo: "google_tag_manager", tools: 13 },
-];
+/** Display names for the platform row; counts and links come from the real tool catalog. */
+const PLATFORM_NAMES: Partial<Record<PlatformKey, string>> = { google_analytics: "Google Analytics 4", google_search_console: "Search Console", google_tag_manager: "Tag Manager" };
+const PLATFORMS = [...SITE_PLATFORMS]
+  .map((p) => ({ name: PLATFORM_NAMES[p.key] ?? p.name, logo: p.logo, href: `/${p.slug}`, tools: toolsFor(p.key).length }))
+  .sort((a, b) => b.tools - a.tools);
 
 const AGENT_CARD_LOGOS: Record<string, BrandName[]> = { Claude: ["claude"], ChatGPT: ["chatgpt"], "Cursor and Claude Code": ["cursor", "claude_code"], Codex: ["codex"] };
 
@@ -57,7 +55,7 @@ const FAQ = [
   ["What is an MCP server?", "MCP (Model Context Protocol) is how AI apps like Claude and ChatGPT connect to outside tools. You add JackOfAds once in your AI app's connector settings, and it can then read and manage your connected ad accounts."],
   ["Can the AI spend my money without asking?", "No. Every change waits in your approval queue until a person approves it. The only exception is an automation rule you created yourself, and it only covers the exact kind of change and limits you set."],
   ["Which AI apps work with JackOfAds?", "Any app that supports remote MCP servers: Claude (web, desktop and Claude Code), ChatGPT, Cursor, Codex and others. You sign in with OAuth; no API keys to copy."],
-  ["Which ad platforms are supported?", "Google Ads, Meta Ads, Google Search Console, Google Analytics 4, Google Tag Manager and Bing Webmaster Tools, with 385 tools across them."],
+  ["Which ad platforms are supported?", `Google Ads, Meta Ads, Google Search Console, Google Analytics 4, Google Tag Manager and Bing Webmaster Tools, with ${TOOL_COUNT} tools across them.`],
   ["Do you store my ad data?", "No. Reports are read live from each platform and returned to your AI app. We store your account connections (encrypted), approvals and the audit log."],
   ["Can my team use it?", "Yes. A workspace has owners, admins and members, and the audit log shows who requested and who approved each change."],
 ];
@@ -88,9 +86,10 @@ export default function Home() {
         </a>
         <nav className={s.nav} aria-label="Main">
           <a href="#platforms">Platforms</a>
-          <a href="#agents">AI agents</a>
-          <a href="#safety">Safety</a>
-          <a href="#pricing">Pricing</a>
+          <a href="/use-cases">Use cases</a>
+          <a href="/docs">Docs</a>
+          <a href="/security">Security</a>
+          <a href="/pricing">Pricing</a>
         </nav>
         <div className={s.headerCta}>
           <a href={LOGIN} className={`btn-ghost ${s.login}`}>
@@ -135,11 +134,13 @@ export default function Home() {
           <ul className={s.platforms} aria-label="Supported platforms">
             {PLATFORMS.map((p) => (
               <li key={p.name}>
-                <BrandLogo name={p.logo} size={26} />
-                <span>
-                  <span className={s.platformName}>{p.name}</span>
-                  <span className="caption">{p.tools} tools</span>
-                </span>
+                <a href={p.href}>
+                  <BrandLogo name={p.logo} size={26} />
+                  <span>
+                    <span className={s.platformName}>{p.name}</span>
+                    <span className="caption">{p.tools} tools</span>
+                  </span>
+                </a>
               </li>
             ))}
           </ul>
@@ -213,7 +214,7 @@ export default function Home() {
       <section className="container sec">
         <div className="sec-head">
           <h2 className="h2">Everything your ads need, in one place</h2>
-          <p className="lead">385 tools across six platforms, each one checked before it runs.</p>
+          <p className="lead">{TOOL_COUNT} tools across six platforms, each one checked before it runs.</p>
         </div>
         <div className={s.grid3}>
           {FEATURES.map((f) => (
@@ -269,7 +270,7 @@ export default function Home() {
             </a>
           </div>
           <ul className={s.priceList}>
-            {["All 6 platforms", "385 tools", "Unlimited approvals", "Automation rules", "Team members and roles", "Full audit log", "Read-only connections", "Email support"].map((x) => (
+            {["All 6 platforms", `${TOOL_COUNT} tools`, "Unlimited approvals", "Automation rules", "Team members and roles", "Full audit log", "Read-only connections", "Email support"].map((x) => (
               <li key={x}>
                 <Check /> {x}
               </li>
@@ -313,8 +314,20 @@ export default function Home() {
           <div>
             <p className="h4">Product</p>
             <a href="#platforms">Platforms</a>
-            <a href="#agents">AI agents</a>
-            <a href="#pricing">Pricing</a>
+            <a href="/pricing">Pricing</a>
+            <a href="/security">Security</a>
+            <a href="/compare">Compare</a>
+          </div>
+          <div>
+            <p className="h4">Resources</p>
+            <a href="/docs/quickstart">Quickstart</a>
+            <a href="/docs">Setup guides</a>
+            <a href="/use-cases">Use cases</a>
+          </div>
+          <div>
+            <p className="h4">Company</p>
+            <a href="/about">About</a>
+            <a href="/contact">Contact</a>
           </div>
           <div>
             <p className="h4">Legal</p>

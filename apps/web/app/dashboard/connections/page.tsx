@@ -3,7 +3,8 @@ import { Badge } from "@/components/ui/badge";
 import { getConnections, getLinks, isSample } from "@/lib/dashboard/api";
 import { summarizeConnections } from "@/lib/dashboard/connections";
 import { timeAgo } from "@/lib/dashboard/format";
-import { type Platform, PLATFORM_LABEL, PLATFORM_TOOLS } from "@/lib/dashboard/types";
+import { type Platform, PLATFORM_LABEL } from "@/lib/dashboard/types";
+import { toolsFor } from "@/lib/site/data";
 import { PageHeader } from "../_components/page-header";
 import { PlatformMark } from "../_components/platform-mark";
 import { ConnectButton, DisconnectButton } from "./disconnect-button";
@@ -71,7 +72,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
                       </>
                     ) : (
                       <>
-                        {BLURB[platform]} {PLATFORM_TOOLS[platform]} tools.
+                        {BLURB[platform]} {toolsFor(platform).length} tools.
                         {GOOGLE_PRODUCTS.has(platform) && googleAdsConnected ? " Google asks for permission per product, so this is a separate step from Google Ads." : ""}
                       </>
                     )}

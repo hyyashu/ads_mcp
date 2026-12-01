@@ -154,11 +154,3 @@ export const PLATFORM_SLUG: Record<Platform, string> = {
   bing_webmaster: "bing",
 };
 
-export const PLATFORM_TOOLS: Record<Platform, number> = {
-  google_ads: 219,
-  meta_ads: 61,
-  bing_webmaster: 56,
-  google_analytics: 23,
-  google_search_console: 13,
-  google_tag_manager: 13,
-};
