@@ -10,7 +10,7 @@ const SIGNUP = "/signup";
 const AGENTS = ["Claude", "ChatGPT", "Cursor", "Claude Code", "Codex"];
 
 const PLATFORMS = [
-  { name: "Google Ads", tools: 218 },
+  { name: "Google Ads", tools: 219 },
   { name: "Meta Ads", tools: 61 },
   { name: "Bing Webmaster", tools: 56 },
   { name: "Google Analytics 4", tools: 23 },
@@ -51,7 +51,7 @@ const FAQ = [
   ["What is an MCP server?", "MCP (Model Context Protocol) is how AI apps like Claude and ChatGPT connect to outside tools. You add JackOfAds once in your AI app's connector settings, and it can then read and manage your connected ad accounts."],
   ["Can the AI spend my money without asking?", "No. Every change waits in your approval queue until a person approves it. The only exception is an automation rule you created yourself, and it only covers the exact kind of change and limits you set."],
   ["Which AI apps work with JackOfAds?", "Any app that supports remote MCP servers: Claude (web, desktop and Claude Code), ChatGPT, Cursor, Codex and others. You sign in with OAuth; no API keys to copy."],
-  ["Which ad platforms are supported?", "Google Ads, Meta Ads, Google Search Console, Google Analytics 4, Google Tag Manager and Bing Webmaster Tools, with 384 tools across them."],
+  ["Which ad platforms are supported?", "Google Ads, Meta Ads, Google Search Console, Google Analytics 4, Google Tag Manager and Bing Webmaster Tools, with 385 tools across them."],
   ["Do you store my ad data?", "No. Reports are read live from each platform and returned to your AI app. We store your account connections (encrypted), approvals and the audit log."],
   ["Can my team use it?", "Yes. A workspace has owners, admins and members, and the audit log shows who requested and who approved each change."],
 ];
@@ -191,7 +191,7 @@ export default function Home() {
       <section className="container sec">
         <div className="sec-head">
           <h2 className="h2">Everything your ads need, in one place</h2>
-          <p className="lead">384 tools across six platforms, each one checked before it runs.</p>
+          <p className="lead">385 tools across six platforms, each one checked before it runs.</p>
         </div>
         <div className={s.grid3}>
           {FEATURES.map((f) => (
@@ -247,7 +247,7 @@ export default function Home() {
             </a>
           </div>
           <ul className={s.priceList}>
-            {["All 6 platforms", "384 tools", "Unlimited approvals", "Automation rules", "Team members and roles", "Full audit log", "Read-only connections", "Email support"].map((x) => (
+            {["All 6 platforms", "385 tools", "Unlimited approvals", "Automation rules", "Team members and roles", "Full audit log", "Read-only connections", "Email support"].map((x) => (
               <li key={x}>
                 <Check /> {x}
               </li>

@@ -141,7 +141,7 @@ export const PLATFORM_SLUG: Record<Platform, string> = {
 };
 
 export const PLATFORM_TOOLS: Record<Platform, number> = {
-  google_ads: 218,
+  google_ads: 219,
   meta_ads: 61,
   bing_webmaster: 56,
   google_analytics: 23,
