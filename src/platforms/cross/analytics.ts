@@ -414,7 +414,7 @@ export const compareConversionTracking = ga4Cross("google_analytics", [GA4_READ,
   },
 });
 
-// ------------------------------------------------------------------------------------------------- get_channel_mix
+// ------------------------------------------------------------------------------------------------- analyze_channel_mix
 const SpendOut = z.object({ account: AccountOut, spend: z.number().describe("In this account's currency.") });
 
 async function spendOf(x: OtherAccount<GoogleServices | MetaServices>, p: { start_date: string; end_date: string }): Promise<number> {
@@ -425,8 +425,8 @@ async function spendOf(x: OtherAccount<GoogleServices | MetaServices>, p: { star
   return r2([...(await metaDailySpend((x.services as MetaServices).meta, p, x.account.timeZone)).values()].reduce((s, v) => s + v, 0));
 }
 
-export const getChannelMix = ga4Cross("google_analytics", [GA4_READ, ADWORDS, META_READ], {
-  name: "get_channel_mix",
+export const analyzeChannelMix = ga4Cross("google_analytics", [GA4_READ, ADWORDS, META_READ], {
+  name: "analyze_channel_mix",
   title: "Channel mix with ad spend",
   description:
     "GA4 sessions, key events and revenue per default channel group (paid, organic and others) with each channel's share of GA4's totals, plus the spend of the Google Ads and Meta accounts linked to this property (or named) for the same days. Spend is shown per ad account in its own currency and is not assigned to GA4 channels or added across currencies.",
@@ -468,14 +468,14 @@ export const getChannelMix = ga4Cross("google_analytics", [GA4_READ, ADWORDS, ME
   },
 });
 
-// ------------------------------------------------------------------------------------------------ check_utm_tagging
+// ------------------------------------------------------------------------------------------------ audit_utm_tagging
 const Finding = z.object({ severity: z.enum(["high", "medium", "info"]), source: z.string(), account: z.string(), rule: z.string(), message: z.string(), items: z.array(z.string()).max(50), items_total: z.number().int() });
 type FindingT = z.infer<typeof Finding>;
 const finding = (f: Omit<FindingT, "items" | "items_total">, items: string[] = []): FindingT => ({ ...f, items: items.slice(0, 50), items_total: items.length });
 const hasUtm = (s: string | null) => !!s && /[?&{]?utm_(source|medium|campaign)=/i.test(s);
 
-export const checkUtmTagging = ga4Cross("google_analytics", [GA4_READ, ADWORDS, META_READ], {
-  name: "check_utm_tagging",
+export const auditUtmTagging = ga4Cross("google_analytics", [GA4_READ, ADWORDS, META_READ], {
+  name: "audit_utm_tagging",
   title: "Check UTM tagging",
   description:
     "Checks how the Google Ads and Meta accounts linked to this GA4 property (or named) tag their clicks, and what GA4 receives: whether Google Ads auto-tagging is on and manual UTMs in tracking templates or final URL suffixes; Meta campaigns whose ads lack utm_source, utm_medium or utm_campaign, use several campaign values or dynamic parameters; and GA4 UTM values that differ only by letter case or have a source without a medium. Each finding names the rule and the items.",

@@ -123,26 +123,26 @@ describe("locations and radius", () => {
 
 describe("schedule and device adjustments", () => {
   it("replaces the ad schedule; clearing needs clear: true; more than 6 slots a day is refused", async () => {
-    await ok("set_campaign_ad_schedule", { campaign_id: "11", slots: [{ day_of_week: "MONDAY", start_hour: 9, end_hour: 17, end_minute: 30 }] });
+    await ok("update_campaign_ad_schedule", { campaign_id: "11", slots: [{ day_of_week: "MONDAY", start_hour: 9, end_hour: 17, end_minute: 30 }] });
     expect(mutates[0]![0].campaignCriterionOperation.create.adSchedule).toEqual({ dayOfWeek: "MONDAY", startHour: 9, startMinute: "ZERO", endHour: 17, endMinute: "THIRTY" });
-    expect((await run("set_campaign_ad_schedule", { campaign_id: "11" })).error?.code).toBe("invalid_argument");
+    expect((await run("update_campaign_ad_schedule", { campaign_id: "11" })).error?.code).toBe("invalid_argument");
     const many = Array.from({ length: 7 }, (_, i) => ({ day_of_week: "TUESDAY", start_hour: i * 3, end_hour: i * 3 + 1 }));
-    expect((await run("set_campaign_ad_schedule", { campaign_id: "11", slots: many })).error?.message).toContain("6 schedule slots");
-    expect((await run("set_campaign_ad_schedule", { campaign_id: "11", slots: [{ day_of_week: "MONDAY", start_hour: 18, end_hour: 9 }] })).error?.code).toBe("invalid_argument");
-    const { done } = await ok("set_campaign_ad_schedule", { campaign_id: "11", clear: true });
+    expect((await run("update_campaign_ad_schedule", { campaign_id: "11", slots: many })).error?.message).toContain("6 schedule slots");
+    expect((await run("update_campaign_ad_schedule", { campaign_id: "11", slots: [{ day_of_week: "MONDAY", start_hour: 18, end_hour: 9 }] })).error?.code).toBe("invalid_argument");
+    const { done } = await ok("update_campaign_ad_schedule", { campaign_id: "11", clear: true });
     expect(done.result).toEqual({ campaign_id: "11", slots: [] });
   });
 
   it("device adjustments: lowering is a write, raising is high impact; ad group adjustments are created", async () => {
-    const down = await run("set_campaign_device_bid_modifiers", { campaign_id: "11", modifiers: { MOBILE: 0.8 } });
+    const down = await run("update_campaign_device_bid_modifiers", { campaign_id: "11", modifiers: { MOBILE: 0.8 } });
     expect(down.approval).toMatchObject({ risk: "write", change_set: { changes: [{ effect: "decrease_spend" }] } });
     expect((await approve(down.approval!.approval_id, kit.owner)).status).toBe("executed");
     expect(mutates[0]).toEqual([{ campaignCriterionOperation: { update: { resourceName: `${C}/campaignCriteria/11~30001`, bidModifier: 0.8 }, updateMask: "bid_modifier" } }]);
-    const up = await run("set_campaign_device_bid_modifiers", { campaign_id: "11", modifiers: { TABLET: 1.3 } });
+    const up = await run("update_campaign_device_bid_modifiers", { campaign_id: "11", modifiers: { TABLET: 1.3 } });
     expect(up.approval?.risk).toBe("high_impact");
-    const { done } = await ok("set_ad_group_device_bid_modifiers", { ad_group_id: "21", modifiers: { DESKTOP: 0 } });
+    const { done } = await ok("update_ad_group_device_bid_modifiers", { ad_group_id: "21", modifiers: { DESKTOP: 0 } });
     expect(done.result).toEqual({ ad_group_id: "21", modifiers: { DESKTOP: 0 } });
-    expect((await run("set_ad_group_device_bid_modifiers", { ad_group_id: "21", modifiers: { DESKTOP: 0 } })).error?.message).toContain("Nothing would change");
+    expect((await run("update_ad_group_device_bid_modifiers", { ad_group_id: "21", modifiers: { DESKTOP: 0 } })).error?.message).toContain("Nothing would change");
   });
 });
 

@@ -232,8 +232,8 @@ export const addCallAsset = addTool({
   key: (c) => ({ key: `${c.country_code.toLowerCase()}|${c.phone_number.replace(/[^\d+]/g, "")}`, label: `${c.country_code} ${c.phone_number}` }),
 });
 
-export const setCallAssetStatus = stateWrite({
-  name: "set_call_asset_status",
+export const updateCallAssetStatus = stateWrite({
+  name: "update_call_asset_status",
   title: "Pause or enable call assets",
   risk: "write",
   description: "Pauses or enables phone numbers (call assets) linked to a campaign, after approval. Paused numbers stop showing with ads but stay linked. Confirmed by re-reading.",
@@ -262,7 +262,7 @@ export const linkExistingAssets = stateWrite({
   title: "Link existing assets",
   risk: "write",
   description:
-    "Links assets already in the account's asset library (sitelinks, callouts, structured snippets or phone numbers) to a campaign, an ad group or the whole account after approval, without creating new ones, so they share the asset and its history. An account-level link shows with every campaign that does not exclude the type (exclude_account_assets_from_campaign). Give the field type and the asset ids from list_call_assets, list_campaign_extensions or discover_existing_assets. Each asset must be of that type; assets already linked there (enabled or paused) are skipped. Created atomically and confirmed by re-reading.",
+    "Links assets already in the account's asset library (sitelinks, callouts, structured snippets or phone numbers) to a campaign, an ad group or the whole account after approval, without creating new ones, so they share the asset and its history. An account-level link shows with every campaign that does not exclude the type (exclude_account_assets_from_campaign). Give the field type and the asset ids from list_call_assets, list_campaign_extensions or list_existing_assets. Each asset must be of that type; assets already linked there (enabled or paused) are skipped. Created atomically and confirmed by re-reading.",
   input: z.object({ account_id: accountId, ...scopeFields, field_type: z.enum(LINKABLE), asset_ids: z.array(idSchema).min(1).max(20) }).refine(scopeOk, scopeMsg),
   output: z.object({ ...scopeOutput, field_type: z.string(), linked: z.array(z.object({ asset_id: z.string(), label: z.string() })), skipped_existing: z.array(z.string()) }),
   read: async (a, ads) => {
@@ -521,4 +521,4 @@ export const removeExtensions = stateWrite({
   result: (a) => ({ ...scopeResult(a), field_type: a.field_type, removed: [...new Set(a.asset_ids)].sort() }),
 });
 
-export const assetWriteTools = [addSitelinks, addCalloutExtensions, addStructuredSnippets, addCallAsset, removeExtensions, setCallAssetStatus, linkExistingAssets, updateExtensionAsset, excludeAccountAssetsFromCampaign, addBusinessNameAsset];
+export const assetWriteTools = [addSitelinks, addCalloutExtensions, addStructuredSnippets, addCallAsset, removeExtensions, updateCallAssetStatus, linkExistingAssets, updateExtensionAsset, excludeAccountAssetsFromCampaign, addBusinessNameAsset];

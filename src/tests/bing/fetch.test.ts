@@ -23,20 +23,20 @@ beforeEach(() => {
 let n = 0;
 const fresh = () => P(`fetch-${++n}.html`);
 const verify = (args: Record<string, unknown>, snapshot: unknown) =>
-  createVerifier(kit.deps)({ tool: "fetch_url_as_bingbot", tenantId: kit.tenantId, accountId: kit.accountId, args: { account_id: kit.accountId, ...args }, planSnapshot: snapshot, requestedBy: kit.owner, decidedBy: kit.second });
+  createVerifier(kit.deps)({ tool: "submit_bing_url_fetch", tenantId: kit.tenantId, accountId: kit.accountId, args: { account_id: kit.accountId, ...args }, planSnapshot: snapshot, requestedBy: kit.owner, decidedBy: kit.second });
 
 describe("risk tiers", () => {
   it("each tool declares the risk inventory/mapping.ts assigns", () => {
     const inv = loadInventory();
     for (const t of fetchTools) expect(riskOf(t), t.name).toBe(mapTool(inv.find((x) => x.name === t.name)!).risk);
-    expect(fetchTools.map((t) => t.name).sort()).toEqual(["fetch_url_as_bingbot", "get_bing_fetched_url", "list_bing_fetched_urls"]);
+    expect(fetchTools.map((t) => t.name).sort()).toEqual(["get_bing_fetched_url", "list_bing_fetched_urls", "submit_bing_url_fetch"]);
   });
 });
 
-describe("fetch_url_as_bingbot", () => {
+describe("submit_bing_url_fetch", () => {
   it("is a write; the approval says it changes nothing on the site or in the index; nothing is sent before approval", async () => {
     const u = fresh();
-    const r = await kit.run("fetch_url_as_bingbot", { url: u });
+    const r = await kit.run("submit_bing_url_fetch", { url: u });
     expect(r.approval).toMatchObject({ status: "pending_approval", risk: "write" });
     expect(r.approval!.summary).toBe(`Ask Bingbot to fetch ${u} (Bing site ${SITE}) so the result can be inspected. Nothing on the website changes, and this does not add the page to Bing's index or ask Bing to index it.`);
     expect(r.approval!.change_set!.changes[0]).toMatchObject({ resource: "bingbot_fetch", id: u, before: null, after: "requested", effect: "neutral" });
@@ -46,7 +46,7 @@ describe("fetch_url_as_bingbot", () => {
 
   it("after approval sends one FetchUrl {siteUrl, url} and confirms it in GetFetchedUrls", async () => {
     const u = fresh();
-    const r = await kit.run("fetch_url_as_bingbot", { url: u });
+    const r = await kit.run("submit_bing_url_fetch", { url: u });
     const done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("executed");
     expect(fake.mutations.map((c) => [c.method, c.body])).toEqual([["FetchUrl", { siteUrl: SITE, url: u }]]);
@@ -57,7 +57,7 @@ describe("fetch_url_as_bingbot", () => {
   it("a URL fetched before: the summary says when, and the new request must show a newer entry", async () => {
     const u = fresh();
     s.fetched.push({ Url: u, Date: wcfDay("2026-10-01"), Fetched: true, Expired: true });
-    const r = await kit.run("fetch_url_as_bingbot", { url: u });
+    const r = await kit.run("submit_bing_url_fetch", { url: u });
     expect(r.approval!.summary).toContain("It was last fetched this way 2026-10-01T07:00:00.000Z.");
     expect(r.approval!.change_set!.changes[0]!.before).toBe("2026-10-01T07:00:00.000Z");
     // Bing flipping its own flags between request and approval is not drift.
@@ -68,7 +68,7 @@ describe("fetch_url_as_bingbot", () => {
 
   it("someone fetching the same URL between request and approval is drift: nothing is sent", async () => {
     const u = fresh();
-    const r = await kit.run("fetch_url_as_bingbot", { url: u });
+    const r = await kit.run("submit_bing_url_fetch", { url: u });
     s.fetched.push({ Url: u, Date: wcfDay("2026-11-09"), Fetched: true, Expired: false });
     const done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("failed");
@@ -77,13 +77,13 @@ describe("fetch_url_as_bingbot", () => {
   });
 
   it("not listed after the FetchUrl is unknown_outcome; so is a failed read-back", async () => {
-    let r = await kit.run("fetch_url_as_bingbot", { url: fresh() });
+    let r = await kit.run("submit_bing_url_fetch", { url: fresh() });
     s.ignoreFetch = true;
     let done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("unknown_outcome");
     expect((done.result as any).error.message).toContain("not in the fetched URL list yet");
     s.ignoreFetch = false;
-    r = await kit.run("fetch_url_as_bingbot", { url: fresh() });
+    r = await kit.run("submit_bing_url_fetch", { url: fresh() });
     const sentBefore = fake.mutations.length;
     fake.fail = (c) => (c.method === "GetFetchedUrls" && fake.mutations.length > sentBefore ? bingErr(5, "ThrottleHost") : undefined);
     done = await kit.approveAs(r.approval!.approval_id, kit.owner);
@@ -93,12 +93,12 @@ describe("fetch_url_as_bingbot", () => {
   });
 
   it("Bing refusing the FetchUrl (NotAllowed) is a definite failure; a 500 is unknown_outcome and never retried", async () => {
-    let r = await kit.run("fetch_url_as_bingbot", { url: fresh() });
+    let r = await kit.run("submit_bing_url_fetch", { url: fresh() });
     fake.handlers.FetchUrl = () => bingErr(13, "NotAllowed");
     let done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("failed");
     expect((done.result as any).error.code).toBe("platform_permission_denied");
-    r = await kit.run("fetch_url_as_bingbot", { url: fresh() });
+    r = await kit.run("submit_bing_url_fetch", { url: fresh() });
     fake.handlers.FetchUrl = () => bingErr(1, "InternalError", 500);
     done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("unknown_outcome");
@@ -106,8 +106,8 @@ describe("fetch_url_as_bingbot", () => {
   });
 
   it("refuses URLs outside the site and read-only connections", async () => {
-    expect((await kit.run("fetch_url_as_bingbot", { url: "https://other.example.org/" })).error?.code).toBe("invalid_argument");
-    expect((await kit.run("fetch_url_as_bingbot", { account_id: kit.readOnlyId, url: `${RO_SITE}a` })).error?.code).toBe("permission_denied");
+    expect((await kit.run("submit_bing_url_fetch", { url: "https://other.example.org/" })).error?.code).toBe("invalid_argument");
+    expect((await kit.run("submit_bing_url_fetch", { account_id: kit.readOnlyId, url: `${RO_SITE}a` })).error?.code).toBe("permission_denied");
     expect(fake.calls).toHaveLength(0);
   });
 
@@ -181,10 +181,10 @@ describe("get_bing_fetched_url", () => {
     expect(d).toMatchObject({ headers_truncated: true, document: null, document_chars: null, document_truncated: false });
   });
 
-  it("no fetch result is not_found pointing to fetch_url_as_bingbot; Bing's NotFound maps too", async () => {
+  it("no fetch result is not_found pointing to submit_bing_url_fetch; Bing's NotFound maps too", async () => {
     let r = await kit.run("get_bing_fetched_url", { url: P("never") });
     expect(r.error).toMatchObject({ code: "not_found" });
-    expect(r.error!.message).toContain("fetch_url_as_bingbot");
+    expect(r.error!.message).toContain("submit_bing_url_fetch");
     fake.handlers.GetFetchedUrlDetails = () => bingErr(11, "NotFound");
     r = await kit.run("get_bing_fetched_url", { url: P("never") });
     expect(r.error?.code).toBe("not_found");

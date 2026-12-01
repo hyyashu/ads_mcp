@@ -166,15 +166,15 @@ export const removeCampaignProximity = stateWrite({
   result: (a) => ({ campaign_id: a.campaign_id, removed: [...new Set(a.criterion_ids)].sort() }),
 });
 
-// ----------------------------------------------------------------------------------------- set_campaign_ad_schedule
+// ----------------------------------------------------------------------------------------- update_campaign_ad_schedule
 const MINUTES = { 0: "ZERO", 15: "FIFTEEN", 30: "THIRTY", 45: "FORTY_FIVE" } as const;
 const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"] as const;
 const slot = z
   .object({ day_of_week: z.enum(DAYS), start_hour: z.number().int().min(0).max(23), start_minute: z.union([z.literal(0), z.literal(15), z.literal(30), z.literal(45)]).default(0), end_hour: z.number().int().min(0).max(24), end_minute: z.union([z.literal(0), z.literal(15), z.literal(30), z.literal(45)]).default(0), bid_modifier: z.number().min(0.1).max(10).optional() })
   .refine((s) => s.start_hour * 60 + s.start_minute < s.end_hour * 60 + s.end_minute && (s.end_hour < 24 || s.end_minute === 0), "end must be after start (24:00 at most)");
 const slotKey = (d: string, sh: number, sm: string, eh: number, em: string) => `${d} ${sh}:${sm}-${eh}:${em}`;
-export const setCampaignAdSchedule = stateWrite({
-  name: "set_campaign_ad_schedule",
+export const updateCampaignAdSchedule = stateWrite({
+  name: "update_campaign_ad_schedule",
   title: "Set ad schedule",
   risk: "high_impact",
   description:
@@ -217,12 +217,12 @@ export const setCampaignAdSchedule = stateWrite({
   result: (a, after) => ({ campaign_id: a.campaign_id, slots: after.slots.map((x) => x.key) }),
 });
 
-// --------------------------------------------------------------------------------- set_campaign_device_bid_modifiers
+// --------------------------------------------------------------------------------- update_campaign_device_bid_modifiers
 const DEVICES = ["MOBILE", "DESKTOP", "TABLET", "CONNECTED_TV"] as const;
 const deviceInput = z.partialRecord(z.enum(DEVICES), z.number().min(0).max(10)).refine((v) => Object.keys(v).length > 0, "give at least one device");
 const modifierEffect = (before: number | null, after: number): Effect => (after === 0 ? "pause" : after > (before ?? 1) ? "increase_spend" : after < (before ?? 1) ? "decrease_spend" : "neutral");
-export const setCampaignDeviceBidModifiers = stateWrite({
-  name: "set_campaign_device_bid_modifiers",
+export const updateCampaignDeviceBidModifiers = stateWrite({
+  name: "update_campaign_device_bid_modifiers",
   title: "Set campaign device bid adjustments",
   risk: "high_impact",
   description: "Sets device bid adjustments on a campaign: 1.0 = no change, 1.2 = +20%, 0.5 = -50%, 0 = do not show on that device (max 10). Raising an adjustment is high impact; lowering one does not. Confirmed by re-reading.",
@@ -250,9 +250,9 @@ export const setCampaignDeviceBidModifiers = stateWrite({
   result: (a, after) => ({ campaign_id: a.campaign_id, modifiers: Object.fromEntries(after.devices.map((d) => [d.device, d.bid_modifier])) }),
 });
 
-// -------------------------------------------------------------------------------- set_ad_group_device_bid_modifiers
-export const setAdGroupDeviceBidModifiers = stateWrite({
-  name: "set_ad_group_device_bid_modifiers",
+// -------------------------------------------------------------------------------- update_ad_group_device_bid_modifiers
+export const updateAdGroupDeviceBidModifiers = stateWrite({
+  name: "update_ad_group_device_bid_modifiers",
   title: "Set ad group device bid adjustments",
   risk: "high_impact",
   description: "Sets device bid adjustments on an ad group: 1.0 = no change, 1.2 = +20%, 0 = do not show on that device (max 10). Ad group adjustments override the campaign's. Raising an adjustment is high impact. Confirmed by re-reading.",
@@ -364,4 +364,4 @@ export const updateBidStrategy = stateWrite({
   result: (a, after) => ({ campaign_id: a.campaign_id, strategy: after.strategy, target_cpa: after.target_cpa_micros === null ? null : after.target_cpa_micros / 1e6, target_roas: after.target_roas, max_cpc: after.max_cpc_micros === null ? null : after.max_cpc_micros / 1e6 }),
 });
 
-export const campaignTargetingWriteTools = [updateLocationTargeting, addCampaignProximity, removeCampaignProximity, setCampaignAdSchedule, setCampaignDeviceBidModifiers, setAdGroupDeviceBidModifiers, updateCampaignFrequencyCaps, updateBidStrategy];
+export const campaignTargetingWriteTools = [updateLocationTargeting, addCampaignProximity, removeCampaignProximity, updateCampaignAdSchedule, updateCampaignDeviceBidModifiers, updateAdGroupDeviceBidModifiers, updateCampaignFrequencyCaps, updateBidStrategy];

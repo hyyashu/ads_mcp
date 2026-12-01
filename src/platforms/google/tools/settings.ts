@@ -1,11 +1,12 @@
 import { moneyChange, textChange } from "../../../policy/change-set";
 import { z } from "zod";
 import { ToolError } from "../../../mcp/errors";
+import { ymdSchema } from "../../core/report-math";
 import type { GoogleAdsClient } from "../client";
-import { Gaql, fromMicros, isRealDate, lit, num, pick } from "../gaql";
-import { Money, accountId, campaignIds, googleRead, googleWrite, idSchema as id, str, toMicros } from "./common";
+import { Gaql, fromMicros, lit, num, pick } from "../gaql";
+import { Money, accountId, campaignIds, googleRead, googleWrite, idSchema as id, optMoney, str, toMicros } from "./common";
 
-const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD").refine(isRealDate, "not a real date");
+const dateOnly = ymdSchema("YYYY-MM-DD");
 
 // Campaign start/end are `start_date_time` / `end_date_time`, "yyyy-MM-dd HH:mm:ss" in the account's time zone
 // (Google Ads API v26 Campaign reference). Daily granularity: 00:00:00 for start, 23:59:59 for end.
@@ -172,8 +173,7 @@ export const getAdGroupSettings = googleRead({
       .limit(a.limit + 1);
     const fetched = await ctx.services.ads.query(q, { maxRows: a.limit + 1, partial: true });
     const rows = fetched.slice(0, a.limit);
-    const money = (r: Record<string, unknown>, f: string) => (pick(r, f) === undefined ? null : fromMicros(pick(r, f)));
-    return { ad_groups: rows.map((r) => ({ ad_group_id: String(pick(r, "ad_group.id") ?? ""), campaign_id: str(r, "campaign.id"), name: str(r, "ad_group.name"), status: str(r, "ad_group.status"), type: str(r, "ad_group.type"), cpc_bid: money(r, "ad_group.cpc_bid_micros"), cpv_bid: money(r, "ad_group.cpv_bid_micros"), target_cpa: money(r, "ad_group.target_cpa_micros"), tracking_url_template: str(r, "ad_group.tracking_url_template"), final_url_suffix: str(r, "ad_group.final_url_suffix") })), returned: rows.length, truncated: fetched.length > a.limit };
+    return { ad_groups: rows.map((r) => ({ ad_group_id: String(pick(r, "ad_group.id") ?? ""), campaign_id: str(r, "campaign.id"), name: str(r, "ad_group.name"), status: str(r, "ad_group.status"), type: str(r, "ad_group.type"), cpc_bid: optMoney(r, "ad_group.cpc_bid_micros"), cpv_bid: optMoney(r, "ad_group.cpv_bid_micros"), target_cpa: optMoney(r, "ad_group.target_cpa_micros"), tracking_url_template: str(r, "ad_group.tracking_url_template"), final_url_suffix: str(r, "ad_group.final_url_suffix") })), returned: rows.length, truncated: fetched.length > a.limit };
   },
 });
 

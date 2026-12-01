@@ -50,9 +50,9 @@ const LIST_CAP = 20;
 const ITEM_CAP = 50;
 const Issue = z.object({ message: z.string().nullable(), severity: z.string().nullable() });
 
-// ---------------------------------------------------------------------------------------------------- inspect_url
-export const inspectUrl = gscRead({
-  name: "inspect_url",
+// ---------------------------------------------------------------------------------------------------- inspect_gsc_url
+export const inspectGscUrl = gscRead({
+  name: "inspect_gsc_url",
   title: "Inspect a URL's index status",
   description:
     "Shows whether one URL of the site is in Google's index and why not: verdict, coverage state, robots.txt and noindex state, last crawl, page fetch result, Google's and the declared canonical, sitemaps and referring pages, rich results and AMP. It reports Google's indexed version, not a live test. Each call uses one of the 2,000 inspections Search Console allows per site per day.",

@@ -1,5 +1,5 @@
 import type { AnyTool } from "../../mcp/tool";
-import { analyzeMetaTrafficQuality, analyzePaidSearchOnSite, checkUtmTagging, compareConversionTracking, getChannelMix } from "./analytics";
+import { analyzeMetaTrafficQuality, analyzePaidSearchOnSite, auditUtmTagging, compareConversionTracking, analyzeChannelMix } from "./analytics";
 import { auditAdLandingPages } from "./landing";
 import { analyzeBrandSearchTrend, analyzePaidOrganicOverlap, findConvertingTermsWithoutContent, findOrganicKeywordGaps } from "./search";
 import { auditTrackingSetup } from "./tracking";
@@ -16,8 +16,8 @@ export const crossTools: AnyTool[] = [
   findConvertingTermsWithoutContent,
   analyzeMetaTrafficQuality,
   compareConversionTracking,
-  getChannelMix,
-  checkUtmTagging,
+  analyzeChannelMix,
+  auditUtmTagging,
   analyzePaidSearchOnSite,
   analyzeBrandSearchTrend,
   auditTrackingSetup,

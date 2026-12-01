@@ -1,4 +1,5 @@
 import { ToolError } from "../../mcp/errors";
+import { parseNum } from "../core/report-math";
 import type { Discovery } from "../gapi/discovery";
 import { MAX_DISCOVERED } from "../gapi/discovery";
 import type { BingHttp, BingParams } from "./http";
@@ -39,11 +40,7 @@ export function asList(v: unknown, what: string): Row[] {
 }
 
 /** A number from a JSON number or numeric string; anything else is null. */
-export function num(v: unknown): number | null {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
-  return null;
-}
+export const num = parseNum;
 
 export const str = (v: unknown): string | null => (typeof v === "string" ? v : v === undefined || v === null ? null : String(v));
 export const bool = (v: unknown): boolean | null => (typeof v === "boolean" ? v : null);

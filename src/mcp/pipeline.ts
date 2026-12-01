@@ -149,6 +149,7 @@ export async function runTool(deps: PipelineDeps, tool: AnyTool, rawArgs: unknow
   const started = performance.now();
   let outcome: ExecutionOutcome = "error";
   let errorCode: string | null = null;
+  let errorMessage: string | null = null;
   let accountId: string | null = null;
   let resolved: ResolvedAccount | null = null;
   let env: Envelope;
@@ -235,6 +236,7 @@ export async function runTool(deps: PipelineDeps, tool: AnyTool, rawArgs: unknow
   } catch (e) {
     const err = toToolError(e);
     errorCode = err.code;
+    errorMessage = err.message;
     if (err.code === "internal" && !(e instanceof ToolError)) logger.error("tool.internal_error", { requestId, tool: tool.name, error: e });
     env = errorEnvelope(err, tool.platform);
   }
@@ -242,8 +244,10 @@ export async function runTool(deps: PipelineDeps, tool: AnyTool, rawArgs: unknow
   if (resolved) env.meta.account = unitsOf(resolved);
   const durationMs = performance.now() - started;
   // Counters and execution records: a failure to record must never fail the call.
-  recordUsage(deps.db, auth.tenantId, tool.name, outcome === "error").catch(() => {});
-  recordExecution(deps.db, { tenantId: auth.tenantId, userId: auth.userId, tool: tool.name, platform: tool.platform, accountId, requestId: requestId ?? null, operation: deps.registry.operationOf(tool.name), outcome, errorCode, durationMs }).catch(() => {});
+  await Promise.allSettled([
+    recordUsage(deps.db, auth.tenantId, tool.name, outcome === "error"),
+    recordExecution(deps.db, { tenantId: auth.tenantId, userId: auth.userId, tool: tool.name, platform: tool.platform, accountId, requestId: requestId ?? null, operation: deps.registry.operationOf(tool.name), outcome, errorCode, errorMessage, durationMs }),
+  ]);
   if (outcome === "error" && errorCode !== "invalid_argument") logger.warn("tool.failed", { requestId, tool: tool.name, code: errorCode, ms: Math.round(durationMs) });
   return env;
 }

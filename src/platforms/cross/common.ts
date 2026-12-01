@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Platform } from "../../inventory";
 import { ToolError } from "../../mcp/errors";
 import type { OtherAccount, ReadTool, ResolvedAccount, ToolContext } from "../../mcp/tool";
-import { isRealDate, ratio, round, todayIn } from "../core/report-math";
+import { isRealDate, ratio, round, todayIn, ymdSchema } from "../core/report-math";
 import type { GoogleAdsClient } from "../google/client";
 import { Gaql, fromMicros, lit, num, pick } from "../google/gaql";
 import { str } from "../google/tools/common";
@@ -90,7 +90,7 @@ export type AccountInfo = z.infer<typeof AccountOut>;
 export const accountInfo = (role: string, a: ResolvedAccount & { name?: string }): AccountInfo => ({ role, platform: a.platform, account_id: a.id, external_id: a.externalId, name: a.name || null, time_zone: a.timeZone, currency_code: a.currencyCode });
 
 // ------------------------------------------------------------------------------------------------ periods
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD").refine(isRealDate, "not a real date");
+const day = ymdSchema("use YYYY-MM-DD");
 export const periodFields = {
   days: z.number().int().min(7).max(90).default(28).describe("Last N complete days (the latest day complete in every source's time zone). Ignored when start_date and end_date are given."),
   start_date: day.optional().describe("YYYY-MM-DD, inclusive. Each source reads it in its own time zone (stated in the output). Give with end_date."),

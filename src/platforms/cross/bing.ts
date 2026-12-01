@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { ToolError } from "../../mcp/errors";
 import type { OtherAccount, ToolContext } from "../../mcp/tool";
+import { getQueryTrafficStats } from "../bing/api/performance";
 import { type DailyTraffic, getQueryStats, getRankAndTrafficStats, sumByKey } from "../bing/api/traffic";
-import { type BingClient, asList, asObject, bingDate, bingDay, bool, num, str } from "../bing/client";
+import { type BingClient, asObject, bingDate, bool, num, str } from "../bing/client";
 import { BING_READ } from "../bing/scopes";
 import type { BingServices } from "../bing/services";
 import { idArg, normTerm, ratio, requiredAccount, round } from "./common";
@@ -140,13 +141,7 @@ export async function getUrlInfo(bing: BingClient, url: string): Promise<BingUrl
 }
 
 // ------------------------------------------------------------------------------------------------ GetQueryTrafficStats
-/** GetQueryTrafficStats(siteUrl, query): RankAndTrafficStats rows {Date, Clicks, Impressions} for one top query, oldest first. */
-export async function getQueryTrafficStats(bing: BingClient, query: string): Promise<DailyTraffic[]> {
-  return asList(await bing.read("GetQueryTrafficStats", { query }), "query traffic stats")
-    .map((r) => ({ date: bingDay(r.Date), clicks: num(r.Clicks) ?? 0, impressions: num(r.Impressions) ?? 0 }))
-    .filter((r): r is DailyTraffic => r.date !== null)
-    .sort((a, b) => a.date.localeCompare(b.date));
-}
+export { getQueryTrafficStats };
 
 // ------------------------------------------------------------------------------------------------ brand trend on Bing
 export const BING_BRAND_QUERY_CAP = 20;

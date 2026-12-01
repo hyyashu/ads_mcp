@@ -9,9 +9,9 @@ const limit = (d: number) => z.number().int().min(1).max(1000).default(d);
 const LIVE = "Fetched live from Google Analytics (Data API v1beta runReport).";
 const PERIOD_NOTE = "Dates are resolved in the property's time zone and returned exactly. Rates are GA4's own; totals are GA4's totals over all rows.";
 
-// ------------------------------------------------------------------------------------------------ get_traffic_by_channel
-export const getTrafficByChannel = ga4Read({
-  name: "get_traffic_by_channel",
+// ------------------------------------------------------------------------------------------------ get_ga4_traffic_by_channel
+export const getGa4TrafficByChannel = ga4Read({
+  name: "get_ga4_traffic_by_channel",
   title: "GA4 traffic by channel",
   description: `${LIVE} Sessions, engaged sessions, engagement rate, users, key events, key event rate and revenue per default (or primary) channel group (Organic Search, Paid Search, Direct, ...), with each channel's share of sessions. Optionally the key event rate for one key event. ${PERIOD_NOTE} ${UNTRUSTED}`,
   input: z
@@ -48,9 +48,9 @@ export const getTrafficByChannel = ga4Read({
   handler: (a, ctx) => fetchChannelTraffic(ctx.services.ga4, { period: a, channel_group: a.channel_group, ...(a.key_event ? { key_event: a.key_event } : {}) }),
 });
 
-// ------------------------------------------------------------------------------------------------ get_campaign_traffic
-export const getCampaignTraffic = ga4Read({
-  name: "get_campaign_traffic",
+// ------------------------------------------------------------------------------------------------ get_ga4_campaign_traffic
+export const getGa4CampaignTraffic = ga4Read({
+  name: "get_ga4_campaign_traffic",
   title: "GA4 traffic by source, medium and campaign",
   description: `${LIVE} Sessions, engagement, key events and revenue by session source / medium / campaign. By default the campaign is sessionCampaignName, which includes Google Ads, manual (UTM) and other campaigns; utm_only reads only the utm_source / utm_medium / utm_campaign values (sessionManual*), e.g. to match Meta or email campaigns by their UTM tags. Filters are case-insensitive. "(not set)" rows are kept. ${PERIOD_NOTE} ${UNTRUSTED}`,
   input: z
@@ -92,9 +92,9 @@ export const getCampaignTraffic = ga4Read({
   handler: (a, ctx) => fetchCampaignTraffic(ctx.services.ga4, { ...a, period: a }),
 });
 
-// ------------------------------------------------------------------------------------------------ get_landing_page_performance
-export const getLandingPagePerformance = ga4Read({
-  name: "get_landing_page_performance",
+// ------------------------------------------------------------------------------------------------ get_ga4_landing_page_performance
+export const getGa4LandingPagePerformance = ga4Read({
+  name: "get_ga4_landing_page_performance",
   title: "GA4 landing page performance",
   description: `${LIVE} Sessions, engagement rate, bounce rate, average session duration, key events and revenue per landing page (the page path of each session's first pageview), optionally with the query string, filtered by page text, channel (exact sessionDefaultChannelGroup, e.g. "Paid Search") and a minimum number of sessions. ${PERIOD_NOTE} ${UNTRUSTED}`,
   input: z
@@ -179,9 +179,9 @@ export const getGoogleAdsTrafficInGa4 = ga4Read({
   handler: (a, ctx) => fetchGoogleAdsTraffic(ctx.services.ga4, { ...a, period: a }),
 });
 
-// ------------------------------------------------------------------------------------------------ get_conversion_events
-export const getConversionEvents = ga4Read({
-  name: "get_conversion_events",
+// ------------------------------------------------------------------------------------------------ get_ga4_conversion_events
+export const getGa4ConversionEvents = ga4Read({
+  name: "get_ga4_conversion_events",
   title: "GA4 key events and how often they fired",
   description: `Fetched live from Google Analytics (Admin keyEvents.list, Data API runReport). Every key event (GA4's name for conversions) of the property with its counting method and default value, and how many times it fired in the period, so you can see which key events are recorded and which never fire. Key events count from the moment they were marked, not before: ones created during the period (created_during_period) or after it ended (created_after_period) are flagged. ${UNTRUSTED}`,
   input: z.object({ account_id: accountId, ...periodFields }).refine(datesOk, datesMsg),

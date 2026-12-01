@@ -282,8 +282,8 @@ export const rateLimitBucket = pgTable("rate_limit_bucket", {
 });
 
 /**
- * Per-call execution metadata for latency, error rates and support lookups by request id. No arguments, no results, no
- * ad text. Retained 30 days (pruneExecutions).
+ * Per-call execution metadata for latency, error rates, error/invalid diagnostics and support lookups by request id. No
+ * arguments, no results, no ad text; error messages are token-redacted and truncated. Retained 30 days (pruneExecutions).
  */
 export const toolExecution = pgTable(
   "tool_execution",
@@ -298,6 +298,7 @@ export const toolExecution = pgTable(
     operation: text("operation").notNull(), // read | analyze | create | update | delete
     outcome: text("outcome").notNull(), // ok | approval_pending | error
     errorCode: text("error_code"),
+    errorMessage: text("error_message"),
     durationMs: integer("duration_ms").notNull(),
     createdAt: created(),
   },

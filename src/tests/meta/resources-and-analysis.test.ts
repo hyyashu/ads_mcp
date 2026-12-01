@@ -192,15 +192,15 @@ describe("list_meta_custom_audiences", () => {
   });
 });
 
-describe("discover_meta_assets", () => {
+describe("list_meta_assets", () => {
   it("lists library images (no deleted) and videos with their largest format size", async () => {
     edges["act_555/adimages"] = [{ id: "i1", hash: "h1", name: "a.png", width: 1080, height: 1080, status: "ACTIVE", url: "https://tmp" }, { id: "i2", hash: "h2", status: "DELETED" }];
     edges["act_555/advideos"] = [{ id: "v1", name: "Clip", format: [{ width: 640, height: 360 }, { width: 1920, height: 1080 }], picture: "https://p" }];
-    const d = data<{ images: Row[]; videos: Row[] }>(await run("discover_meta_assets", {}));
+    const d = data<{ images: Row[]; videos: Row[] }>(await run("list_meta_assets", {}));
     expect(d.images).toEqual([expect.objectContaining({ image_hash: "h1", width: 1080, status: "ACTIVE" })]);
     expect(d.videos[0]).toMatchObject({ video_id: "v1", width: 1920, height: 1080 });
     expect(last("act_555/advideos").params.get("fields")).not.toContain("length");
-    expect(data<{ images: Row[] }>(await run("discover_meta_assets", { include_deleted: true })).images).toHaveLength(2);
+    expect(data<{ images: Row[] }>(await run("list_meta_assets", { include_deleted: true })).images).toHaveLength(2);
   });
 });
 
@@ -349,7 +349,7 @@ describe("analyze_meta_wasted_spend", () => {
   });
 });
 
-describe("detect_meta_creative_fatigue", () => {
+describe("analyze_meta_creative_fatigue", () => {
   it("compares two equal windows and fires each rule on its boundary", async () => {
     const recent = { since: "2026-10-25", until: "2026-10-31" };
     const prior = { since: "2026-10-18", until: "2026-10-24" };
@@ -366,7 +366,7 @@ describe("detect_meta_creative_fatigue", () => {
           ]
         : [ins({ ad_id: "1" }, { impressions: 1000, clicks: 10, spend: 10, frequency: 2 }), ins({ ad_id: "2" }, { impressions: 1000, clicks: 10, spend: 10, frequency: 2 }), ins({ ad_id: "3" }, { impressions: 5000, clicks: 50, spend: 10, frequency: 2 }), ins({ ad_id: "4" }, { impressions: 2000, clicks: 0, spend: 0, frequency: 1 })];
     };
-    const d = data<{ ads: { ad_id: string; flags: string[]; fatigued: boolean }[]; ads_not_evaluated: number; recent: Row; prior: Row }>(await run("detect_meta_creative_fatigue", { end_date: "2026-10-31", window_days: 7 }));
+    const d = data<{ ads: { ad_id: string; flags: string[]; fatigued: boolean }[]; ads_not_evaluated: number; recent: Row; prior: Row }>(await run("analyze_meta_creative_fatigue", { end_date: "2026-10-31", window_days: 7 }));
     expect(d.recent).toEqual({ start_date: "2026-10-25", end_date: "2026-10-31" });
     expect(d.prior).toEqual({ start_date: "2026-10-18", end_date: "2026-10-24" });
     const by = Object.fromEntries(d.ads.map((a) => [a.ad_id, a]));
@@ -375,7 +375,7 @@ describe("detect_meta_creative_fatigue", () => {
     expect(by["4"]).toMatchObject({ flags: [] });
     expect(by["3"]).toBeUndefined();
     expect(d.ads_not_evaluated).toBe(1);
-    expect((await run("detect_meta_creative_fatigue", { end_date: "2999-01-01" })).error?.code).toBe("invalid_argument");
+    expect((await run("analyze_meta_creative_fatigue", { end_date: "2999-01-01" })).error?.code).toBe("invalid_argument");
   });
 });
 

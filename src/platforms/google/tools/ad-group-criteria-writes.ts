@@ -100,8 +100,8 @@ export const addAdGroupAudiences = stateWrite({
   },
 });
 
-export const replaceDemandgenAudiences = stateWrite({
-  name: "replace_demandgen_audiences",
+export const updateDemandgenAudiences = stateWrite({
+  name: "update_demandgen_audiences",
   title: "Replace Demand Gen audiences",
   risk: "high_impact",
   description: "Replaces all audience targeting and exclusions on a Demand Gen ad group with the given set, in one atomic request, after a person approves it (it can change who sees the ads entirely). An empty list removes all audiences. Confirmed by re-reading.",
@@ -344,4 +344,4 @@ export const updateDemandgenChannelControls = stateWrite({
   result: (a, after) => ({ ad_group_id: a.ad_group_id, mode: after.mode, selected: after.selected }),
 });
 
-export const adGroupCriteriaWriteTools = [addAdGroupAudiences, replaceDemandgenAudiences, updateAdGroupDemographics, addDisplayKeywords, addDisplayPlacements, addDisplayTopics, removeDisplayCriteria, addPlacementExclusions, updateDemandgenChannelControls];
+export const adGroupCriteriaWriteTools = [addAdGroupAudiences, updateDemandgenAudiences, updateAdGroupDemographics, addDisplayKeywords, addDisplayPlacements, addDisplayTopics, removeDisplayCriteria, addPlacementExclusions, updateDemandgenChannelControls];

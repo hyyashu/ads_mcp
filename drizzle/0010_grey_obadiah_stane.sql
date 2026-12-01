@@ -1,0 +1,1 @@
+ALTER TABLE "tool_execution" ADD COLUMN "error_message" text;

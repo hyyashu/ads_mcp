@@ -45,7 +45,7 @@ export const createNegativeKeywordList = googleWrite({
   name: "create_negative_keyword_list",
   title: "Create negative keyword list",
   risk: "write",
-  description: "Creates a shared negative keyword list, optionally with starting keywords, after approval. The list and its keywords are created in one atomic request. The name must be unique among your active negative keyword lists. A new list blocks nothing until it is attached to a campaign with attach_negative_keyword_list_to_campaign.",
+  description: "Creates a shared negative keyword list, optionally with starting keywords, after approval. The list and its keywords are created in one atomic request. The name must be unique among your active negative keyword lists. A new list blocks nothing until it is attached to a campaign with link_negative_keyword_list.",
   input: z.object({ account_id: accountId, name: listName, keywords: z.array(kwItem).max(100).default([]) }),
   output: z.object({ shared_set_id: z.string(), name: z.string(), keywords_added: z.number() }),
   plan: async (a, ctx) => {
@@ -112,7 +112,7 @@ export const addNegativeKeywordsToList = googleWrite({
   },
 });
 
-// -------------------------------------------------------------------- attach_negative_keyword_list_to_campaign
+// -------------------------------------------------------------------- link_negative_keyword_list
 async function campaignInfo(ads: GoogleAdsClient, cid: string) {
   const [r] = await ads.query(new Gaql().select("campaign.id", "campaign.name", "campaign.status").from("campaign").where(`campaign.id = ${lit.id(cid)}`).limit(1), { maxRows: 1 });
   if (!r) throw new ToolError("not_found", `No campaign ${cid} in this account.`);
@@ -121,8 +121,8 @@ async function campaignInfo(ads: GoogleAdsClient, cid: string) {
 }
 const isAttached = async (ads: GoogleAdsClient, cid: string, setId: string) => (await attachedCampaigns(ads, setId)).some((c) => c.campaign_id === cid);
 
-export const attachNegativeKeywordListToCampaign = googleWrite({
-  name: "attach_negative_keyword_list_to_campaign",
+export const linkNegativeKeywordList = googleWrite({
+  name: "link_negative_keyword_list",
   title: "Attach negative keyword list to a campaign",
   risk: "write",
   description: "Applies a shared negative keyword list to a campaign after approval, so every keyword in the list becomes a negative there. This can reduce the campaign's traffic. Refuses if the list is already attached. Confirmed by reading the link back.",
@@ -174,4 +174,4 @@ export const getNegativeKeywordList = googleRead({
   },
 });
 
-export const negativeListTools = [createNegativeKeywordList, addNegativeKeywordsToList, attachNegativeKeywordListToCampaign, getNegativeKeywordList];
+export const negativeListTools = [createNegativeKeywordList, addNegativeKeywordsToList, linkNegativeKeywordList, getNegativeKeywordList];

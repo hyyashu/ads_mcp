@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { ToolError } from "../../../mcp/errors";
 import { type Change, moneyChange } from "../../../policy/change-set";
+import { ymdSchema } from "../../core/report-math";
 import type { GoogleAdsClient, Row } from "../client";
-import { Gaql, isRealDate, lit, pick } from "../gaql";
+import { Gaql, lit, pick } from "../gaql";
 import { accountId, idSchema, str, toMicros } from "./common";
 import { stateWrite, temp } from "./write-kit";
 
@@ -18,7 +19,7 @@ import { stateWrite, temp } from "./write-kit";
  * political advertising declaration is a required field and is taken from the caller, never assumed.
  */
 const clean = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\u0000-\u001f\u007f]+$/, "no control characters");
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, "not a real date");
+const day = ymdSchema();
 const base = {
   account_id: accountId,
   name: clean(255),

@@ -128,7 +128,7 @@ describe("GA4 combined tools", () => {
     const cmp = (await h.run("compare_conversion_tracking", { account_id: h.ids.prop })).data;
     expect(cmp.coverage.sources.find((s: { source: string }) => s.source.startsWith("meta_ads campaigns")).complete).toBe(false);
     expect(cmp.unmatched.meta_campaigns.items.find((u: { campaign_id: string }) => u.campaign_id === "c4").reason).toBe("not_read_cap");
-    const utm = (await h.run("check_utm_tagging", { account_id: h.ids.prop })).data;
+    const utm = (await h.run("audit_utm_tagging", { account_id: h.ids.prop })).data;
     const src = utm.coverage.sources.find((s: { source: string }) => s.source.startsWith("meta_ads"));
     expect(src).toMatchObject({ rows_read: 4_999, complete: false });
     expect(src.note).toContain("not checked");
@@ -243,9 +243,9 @@ describe("GA4 combined tools", () => {
     });
   });
 
-  it("get_channel_mix: shares of GA4's totals and spend per account, never summed across currencies", async () => {
+  it("analyze_channel_mix: shares of GA4's totals and spend per account, never summed across currencies", async () => {
     h.meta.insights = () => [{ date_start: "2026-11-01", spend: "12.5" }];
-    const d = (await h.run("get_channel_mix", { account_id: h.ids.prop })).data;
+    const d = (await h.run("analyze_channel_mix", { account_id: h.ids.prop })).data;
     expect(d.channels[0]).toMatchObject({ channel: "Paid Search", sessions: 400, share_of_sessions: 0.4, share_of_key_events: 0.5, share_of_revenue: 0.5 });
     expect(d.totals).toEqual({ sessions: 1000, key_events: 40, total_revenue: 1000 });
     expect(d.ad_spend.map((s: { account: { platform: string; currency_code: string }; spend: number }) => [s.account.platform, s.account.currency_code, s.spend])).toEqual([["google_ads", "USD", 250], ["meta_ads", "USD", 12.5]]);
@@ -253,8 +253,8 @@ describe("GA4 combined tools", () => {
     expect(JSON.stringify(d)).not.toContain("total_spend");
   });
 
-  it("check_utm_tagging: auto-tagging, untagged and dynamic Meta campaigns, GA4 case variants and missing mediums", async () => {
-    const d = (await h.run("check_utm_tagging", { account_id: h.ids.prop })).data;
+  it("audit_utm_tagging: auto-tagging, untagged and dynamic Meta campaigns, GA4 case variants and missing mediums", async () => {
+    const d = (await h.run("audit_utm_tagging", { account_id: h.ids.prop })).data;
     const rules = d.findings.map((f: { rule: string }) => f.rule);
     expect(rules).toEqual(expect.arrayContaining(["auto_tagging_off", "no_auto_tagging_and_no_utm", "campaign_untagged", "dynamic_parameters", "utm_source_case_variants", "utm_campaign_case_variants", "source_without_medium"]));
     const untaggedAds = d.findings.find((f: { rule: string }) => f.rule === "no_auto_tagging_and_no_utm");

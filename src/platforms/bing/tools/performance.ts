@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ToolError } from "../../../mcp/errors";
 import type { AnyTool } from "../../../mcp/tool";
+import { ratio, round, ymdSchema } from "../../core/report-math";
 import { getPageQueryStats, getQueryPageDetailStats, getQueryPageStats, getQueryTrafficStats } from "../api/performance";
 import { type DailyTraffic, type QueryStat, getPageStats, getQueryStats, getRankAndTrafficStats, sumByKey } from "../api/traffic";
 import { accountId, bingRead, httpUrl, page, requireWithinSite } from "./common";
@@ -17,14 +18,10 @@ import { accountId, bingRead, httpUrl, page, requireWithinSite } from "./common"
 
 // ------------------------------------------------------------------------------------------------------------ shared
 
-const ymd = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD")
-  .refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s, "not a calendar date");
+const ymd = ymdSchema();
 const queryText = z.string().trim().min(1).max(500);
-const r2 = (n: number | null) => (n === null ? null : Math.round(n * 100) / 100);
-const r4 = (n: number) => Math.round(n * 10_000) / 10_000;
-const ctrOf = (clicks: number, impressions: number) => (impressions > 0 ? r4(clicks / impressions) : null);
+const r2 = (n: number | null) => round(n, 2);
+const ctrOf = (clicks: number, impressions: number) => round(ratio(clicks, impressions));
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000) + 1;
 

@@ -7,7 +7,7 @@ import type { CustomDimension } from "../types";
 import { accountId, ga4Write } from "./common";
 
 /**
- * create_custom_dimension: Admin API v1beta properties.customDimensions.create (scope analytics.edit). Field rules from the
+ * create_ga4_custom_dimension: Admin API v1beta properties.customDimensions.create (scope analytics.edit). Field rules from the
  * CustomDimension reference (2026-11-10): parameterName required and immutable, at most 24 characters for user scope and
  * 40 for event scope, letters/digits/underscore starting with a letter; displayName at most 82, letters/digits/space/
  * underscore starting with a letter; description at most 150; scope EVENT/USER/ITEM immutable; disallowAdsPersonalization
@@ -20,8 +20,8 @@ const snapshotOf = (list: CustomDimension[]) => ({
   names: sortedUnique(list.map((d) => (d.displayName ?? "").toLowerCase())),
 });
 
-export const createCustomDimension = ga4Write({
-  name: "create_custom_dimension",
+export const createGa4CustomDimension = ga4Write({
+  name: "create_ga4_custom_dimension",
   title: "Create a GA4 custom dimension",
   risk: "write",
   description:

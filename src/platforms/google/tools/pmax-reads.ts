@@ -3,9 +3,8 @@ import { ToolError } from "../../../mcp/errors";
 import type { GoogleAdsClient, Row } from "../client";
 import { Gaql, fromMicros, lit, num, pick } from "../gaql";
 import { assetContent, tailId } from "./campaign-reads";
-import { Money, accountId, dateClause, dateFields, datesMsg, datesOk, googleRead, idSchema, ratio, round, str } from "./common";
-
-const period = (a: { date_range: string; start_date?: string; end_date?: string }) => (a.start_date ? `${a.start_date}..${a.end_date}` : a.date_range);
+import { Money, accountId, dateClause, dateFields, datesMsg, datesOk, googleRead, idSchema, optNum, ratio, round, str } from "./common";
+import { period } from "./keyword-segment-reports";
 
 /** The campaign must exist in this account and be Performance Max. */
 export async function requirePmax(ads: GoogleAdsClient, campaignId: string) {
@@ -87,7 +86,6 @@ async function groupAssets(ads: GoogleAdsClient, a: { campaign_id?: string; asse
   return rows.map((r) => {
     const content = assetContent(r);
     const isImage = str(r, "asset.type") === "IMAGE";
-    const n = (f: string) => (pick(r, f) === undefined ? null : num(pick(r, f)));
     return {
       asset_group_id: str(r, "asset_group.id"),
       asset_id: String(pick(r, "asset.id") ?? ""),
@@ -98,7 +96,7 @@ async function groupAssets(ads: GoogleAdsClient, a: { campaign_id?: string; asse
       asset_type: str(r, "asset.type"),
       name: str(r, "asset.name"),
       text: typeof content.text === "string" ? content.text : str(r, "asset.text_asset.text"),
-      image: isImage ? { url: str(r, "asset.image_asset.full_size.url"), width: n("asset.image_asset.full_size.width_pixels"), height: n("asset.image_asset.full_size.height_pixels") } : null,
+      image: isImage ? { url: str(r, "asset.image_asset.full_size.url"), width: optNum(r, "asset.image_asset.full_size.width_pixels"), height: optNum(r, "asset.image_asset.full_size.height_pixels") } : null,
       youtube_video_id: str(r, "asset.youtube_video_asset.youtube_video_id"),
     };
   });

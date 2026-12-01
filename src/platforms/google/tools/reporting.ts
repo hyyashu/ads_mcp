@@ -1,9 +1,12 @@
 import { z } from "zod";
+import { PLATFORMS } from "../../../inventory";
+import { ERROR_CODES } from "../../../mcp/errors";
 import type { InternalServices, ReadTool } from "../../../mcp/tool";
+import { INVALID_ERROR_CODES, isInvalidErrorCode } from "../../../obs/executions";
 import { Gaql, fromMicros, lit, num, pick } from "../gaql";
 import { ADS_SCOPE, Money, accountId, campaignIds, dateClause, dateFields, datesMsg, datesOk, googleRead, nullable, ratio, round, str } from "./common";
-import { and, eq, gte, ne, sql } from "drizzle-orm";
-import { connectedAccount, platformConnection, usageCounter } from "../../../db/schema";
+import { and, desc, eq, gte, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { connectedAccount, platformConnection, toolExecution, usageCounter } from "../../../db/schema";
 
 /** Upper bound for the extra totals query (the client's hard row cap). */
 const TOTALS_CAP = 10_000;
@@ -375,5 +378,149 @@ export const listAccounts: ReadTool<typeof listAccountsInput, typeof listAccount
   },
 };
 
-export const reportingTools = [listCampaigns, getCampaignPerformance, listConversionActions, listNegativeKeywordLists, getCampaignTracking, getAdPolicyViolations, analyzeWastedSpend, getUsageStatus, listAccounts];
+// ---------------------------------------------------------------------------------------------------------------
+const errorReportInput = z.object({
+  days: z.number().int().min(1).max(30).default(7).describe("Lookback window in days (1-30; execution records are retained for 30 days)."),
+  tool: z.string().min(1).max(128).optional().describe("Filter to one tool name, e.g. run_gaql or list_campaigns."),
+  platform: z.enum([...PLATFORMS, "unknown"]).optional().describe("Filter by platform, or \"unknown\" for calls to nonexistent tool names."),
+  error_code: z.enum([...ERROR_CODES, "invalid_tool"]).optional().describe("Filter to a specific error code such as invalid_argument, invalid_tool, not_found, or quota_exceeded."),
+  category: z.enum(["all", "invalid", "error"]).default("all").describe("\"invalid\" returns invalid_argument and invalid_tool calls only; \"error\" returns all other failures; \"all\" returns both."),
+  request_id: z.string().min(1).max(128).optional().describe("Filter by correlation request_id from a response envelope or header."),
+  limit: z.number().int().min(1).max(200).default(50).describe("Maximum recent failure records to return (1-200)."),
+});
+
+const errorReportOutput = z.object({
+  period_days: z.number(),
+  total_calls: z.number(),
+  total_failures: z.number(),
+  total_invalid: z.number(),
+  total_runtime_errors: z.number(),
+  by_error_code: z.array(z.object({ error_code: z.string(), count: z.number(), invalid: z.boolean() })),
+  by_tool: z.array(z.object({ tool: z.string(), platform: z.string(), errors: z.number(), invalid_calls: z.number(), top_error_code: z.string().nullable(), last_seen_at: z.string() })),
+  by_day: z.array(z.object({ day: z.string(), failures: z.number(), invalid: z.number(), runtime_errors: z.number() })),
+  recent_errors: z.array(
+    z.object({
+      id: z.string(),
+      created_at: z.string(),
+      request_id: z.string().nullable(),
+      tool: z.string(),
+      platform: z.string(),
+      operation: z.string(),
+      account_id: z.string().nullable(),
+      user_id: z.string(),
+      error_code: z.string(),
+      invalid: z.boolean(),
+      error_message: z.string().nullable(),
+      duration_ms: z.number(),
+    }),
+  ),
+});
+
+export const getToolErrorReport: ReadTool<typeof errorReportInput, typeof errorReportOutput, InternalServices> = {
+  kind: "read",
+  name: "get_tool_error_report",
+  platform: "google_ads",
+  title: "Tool error report",
+  description:
+    "Returns a diagnostic report of agent tool calls in this workspace that resulted in errors or invalid calls (invalid arguments, unknown/unavailable tools, permission/auth failures, rate limits, or upstream errors), including totals, breakdowns by error code, tool, and day, and recent error records with request IDs.",
+  accountScope: "none",
+  input: errorReportInput,
+  output: errorReportOutput,
+  permissions: { scope: "ads:read", platformPermissions: [], notes: "Internal: reads this workspace's tool_execution error records. Calls no ad platform." },
+  handler: async (a, ctx) => {
+    const { db } = ctx.services;
+    const since = new Date(Date.now() - a.days * 86_400_000);
+    const baseWhere = [eq(toolExecution.tenantId, ctx.tenantId), gte(toolExecution.createdAt, since)];
+    if (a.tool) baseWhere.push(eq(toolExecution.tool, a.tool));
+    if (a.platform) baseWhere.push(eq(toolExecution.platform, a.platform));
+    if (a.request_id) baseWhere.push(eq(toolExecution.requestId, a.request_id));
+
+    const errWhere = [...baseWhere, eq(toolExecution.outcome, "error")];
+    if (a.error_code) errWhere.push(eq(toolExecution.errorCode, a.error_code));
+    if (a.category === "invalid") errWhere.push(inArray(toolExecution.errorCode, [...INVALID_ERROR_CODES]));
+    else if (a.category === "error") errWhere.push(or(isNull(toolExecution.errorCode), notInArray(toolExecution.errorCode, [...INVALID_ERROR_CODES]))!);
+
+    const codeExpr = sql<string>`coalesce(${toolExecution.errorCode}, 'unknown')`;
+    const dayExpr = sql<string>`to_char(${toolExecution.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
+
+    const [[totalCallsRow], byCodeRows, byToolRows, byDayRows, recent] = await Promise.all([
+      db.select({ n: sql<number>`count(*)::int` }).from(toolExecution).where(and(...baseWhere)),
+      db.select({ code: codeExpr, n: sql<number>`count(*)::int` }).from(toolExecution).where(and(...errWhere)).groupBy(codeExpr),
+      db
+        .select({ tool: toolExecution.tool, platform: toolExecution.platform, code: codeExpr, n: sql<number>`count(*)::int`, lastSeen: sql<Date | string>`max(${toolExecution.createdAt})` })
+        .from(toolExecution)
+        .where(and(...errWhere))
+        .groupBy(toolExecution.tool, toolExecution.platform, codeExpr),
+      db.select({ day: dayExpr, code: codeExpr, n: sql<number>`count(*)::int` }).from(toolExecution).where(and(...errWhere)).groupBy(dayExpr, codeExpr),
+      db.select().from(toolExecution).where(and(...errWhere)).orderBy(desc(toolExecution.createdAt)).limit(a.limit),
+    ]);
+
+    let totalInvalid = 0;
+    let totalRuntimeErrors = 0;
+    const byErrorCode = byCodeRows
+      .map((r) => {
+        const count = Number(r.n);
+        const invalid = isInvalidErrorCode(r.code);
+        if (invalid) totalInvalid += count;
+        else totalRuntimeErrors += count;
+        return { error_code: r.code, count, invalid };
+      })
+      .sort((x, y) => y.count - x.count || x.error_code.localeCompare(y.error_code));
+
+    const toolMap = new Map<string, { tool: string; platform: string; errors: number; invalid_calls: number; topCodeCount: number; top_error_code: string | null; last_seen_at: string }>();
+    for (const r of byToolRows) {
+      const count = Number(r.n);
+      const iso = r.lastSeen instanceof Date ? r.lastSeen.toISOString() : new Date(r.lastSeen).toISOString();
+      const key = `${r.platform}\0${r.tool}`;
+      const cur = toolMap.get(key) ?? { tool: r.tool, platform: r.platform, errors: 0, invalid_calls: 0, topCodeCount: -1, top_error_code: null, last_seen_at: iso };
+      cur.errors += count;
+      if (isInvalidErrorCode(r.code)) cur.invalid_calls += count;
+      if (count > cur.topCodeCount) {
+        cur.topCodeCount = count;
+        cur.top_error_code = r.code;
+      }
+      if (iso > cur.last_seen_at) cur.last_seen_at = iso;
+      toolMap.set(key, cur);
+    }
+
+    const dayMap = new Map<string, { day: string; failures: number; invalid: number; runtime_errors: number }>();
+    for (const r of byDayRows) {
+      const count = Number(r.n);
+      const cur = dayMap.get(r.day) ?? { day: r.day, failures: 0, invalid: 0, runtime_errors: 0 };
+      cur.failures += count;
+      if (isInvalidErrorCode(r.code)) cur.invalid += count;
+      else cur.runtime_errors += count;
+      dayMap.set(r.day, cur);
+    }
+
+    return {
+      period_days: a.days,
+      total_calls: Number(totalCallsRow?.n ?? 0),
+      total_failures: totalInvalid + totalRuntimeErrors,
+      total_invalid: totalInvalid,
+      total_runtime_errors: totalRuntimeErrors,
+      by_error_code: byErrorCode,
+      by_tool: [...toolMap.values()]
+        .map(({ topCodeCount: _ignore, ...rest }) => rest)
+        .sort((x, y) => y.errors - x.errors || x.tool.localeCompare(y.tool)),
+      by_day: [...dayMap.values()].sort((x, y) => x.day.localeCompare(y.day)),
+      recent_errors: recent.map((r) => ({
+        id: r.id,
+        created_at: r.createdAt.toISOString(),
+        request_id: r.requestId,
+        tool: r.tool,
+        platform: r.platform,
+        operation: r.operation,
+        account_id: r.accountId,
+        user_id: r.userId,
+        error_code: r.errorCode ?? "unknown",
+        invalid: isInvalidErrorCode(r.errorCode),
+        error_message: r.errorMessage,
+        duration_ms: r.durationMs,
+      })),
+    };
+  },
+};
+
+export const reportingTools = [listCampaigns, getCampaignPerformance, listConversionActions, listNegativeKeywordLists, getCampaignTracking, getAdPolicyViolations, analyzeWastedSpend, getUsageStatus, getToolErrorReport, listAccounts];
 void ADS_SCOPE;

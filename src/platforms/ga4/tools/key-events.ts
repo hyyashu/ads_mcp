@@ -25,7 +25,7 @@ const adsLinkSentence = (n: number, action: "create" | "remove") =>
 
 const keyEventNames = (list: KeyEvent[]) => sortedUnique(list.map((k) => k.eventName ?? "").filter(Boolean));
 
-// ------------------------------------------------------------------------------------------------ create_key_event
+// ------------------------------------------------------------------------------------------------ create_ga4_key_event
 const defaultValueIn = z.object({ value: z.number().finite().min(0), currency_code: z.string().regex(/^[A-Z]{3}$/, "ISO 4217 code, e.g. EUR") });
 const keyEventResult = z.object({
   key_event_id: z.string(),
@@ -35,8 +35,8 @@ const keyEventResult = z.object({
   created: z.literal(true),
 });
 
-export const createKeyEvent = ga4Write({
-  name: "create_key_event",
+export const createGa4KeyEvent = ga4Write({
+  name: "create_ga4_key_event",
   title: "Mark a GA4 event as a key event",
   risk: "high_impact",
   description:
@@ -89,7 +89,7 @@ export const createKeyEvent = ga4Write({
   },
 });
 
-// ------------------------------------------------------------------------------------------------ remove_key_event
+// ------------------------------------------------------------------------------------------------ remove_ga4_key_event
 interface KeySnapshot {
   name: string;
   event_name: string;
@@ -109,8 +109,8 @@ async function findKeyEvent(ga4: Ga4Client, name: string): Promise<KeyEvent | un
   return (await ga4.listKeyEvents()).find((k) => k.name === name);
 }
 
-export const removeKeyEvent = ga4Write({
-  name: "remove_key_event",
+export const removeGa4KeyEvent = ga4Write({
+  name: "remove_ga4_key_event",
   title: "Stop counting a GA4 event as a key event",
   risk: "destructive",
   description:
@@ -130,7 +130,7 @@ export const removeKeyEvent = ga4Write({
       `Stop counting "${a.event_name}" as a key event. It recorded ${fmt(recorded)} key ${recorded === 1 ? "event" : "events"} in the last 28 days. ` +
       "From now on GA4 will not count it as a key event (reports from before stay)." +
       adsLinkSentence(links, "remove") +
-      " This cannot be undone through the API; create_key_event can re-mark it, but the gap is not back-filled.";
+      " This cannot be undone through the API; create_ga4_key_event can re-mark it, but the gap is not back-filled.";
     const changes: Change[] = [{ resource: "key_event", id: idOf(k.name), name: a.event_name, field: "key_event", before: a.event_name, after: null, unit: "text", effect: "remove" }];
     return { summary, snapshot: snapOf(k), changes };
   },

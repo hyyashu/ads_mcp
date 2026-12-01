@@ -17,7 +17,7 @@ beforeEach(() => f.reset());
 const runBody = (i = 0) => f.dataCalls(":runReport")[i]!.body;
 const totals = (mets: string[], vals: string[]) => [{ dimensionValues: [{ value: "RESERVED_TOTAL" }], metricValues: vals.map((value) => ({ value })) }].map((r) => ({ ...r, metricValues: r.metricValues.slice(0, mets.length) }));
 
-describe("get_traffic_by_channel", () => {
+describe("get_ga4_traffic_by_channel", () => {
   const M = ["sessions", "engagedSessions", "engagementRate", "averageSessionDuration", "totalUsers", "newUsers", "keyEvents", "sessionKeyEventRate", "totalRevenue"];
   it("maps channels with GA4's rates and share of GA4's total sessions; fixed request shape", async () => {
     f.report = () =>
@@ -25,7 +25,7 @@ describe("get_traffic_by_channel", () => {
         [["Organic Search"], ["600", "400", "0.6667", "75.5", "500", "300", "30", "0.05", "1200.5"]],
         [["Direct"], ["200", "100", "0.5", "40", "180", "90", "4", "0.02", "100"]],
       ], { totals: totals(M, ["1000", "600", "0.6", "60", "900", "500", "40", "0.04", "1500"]), rowCount: 2 });
-    const r = await kit.run("get_traffic_by_channel", {});
+    const r = await kit.run("get_ga4_traffic_by_channel", {});
     expect(r.ok).toBe(true);
     expect(r.data).toMatchObject({
       property: "properties/123",
@@ -47,28 +47,28 @@ describe("get_traffic_by_channel", () => {
 
   it("key_event must be a key event; when it is, its rate is added; primary channel group", async () => {
     f.keyEvents = [{ name: "properties/123/keyEvents/1", eventName: "purchase" }];
-    const bad = await kit.run("get_traffic_by_channel", { key_event: "sign_up" });
+    const bad = await kit.run("get_ga4_traffic_by_channel", { key_event: "sign_up" });
     expect(bad.error).toMatchObject({ code: "invalid_argument" });
     expect(bad.error!.message).toContain("Key events: purchase");
     expect(f.dataCalls(":runReport")).toHaveLength(0);
     f.report = () => reportOf(["sessionPrimaryChannelGroup"], [...M, "sessionKeyEventRate:purchase"], [[["Paid Search"], ["10", "5", "0.5", "1", "9", "8", "1", "0.1", "0", "0.08"]]]);
-    const r = await kit.run("get_traffic_by_channel", { key_event: "purchase", channel_group: "primary" });
+    const r = await kit.run("get_ga4_traffic_by_channel", { key_event: "purchase", channel_group: "primary" });
     expect((r.data as any).channels[0]).toMatchObject({ channel: "Paid Search", key_event_rate_for_event: 0.08 });
     expect(runBody().metrics.at(-1)).toEqual({ name: "sessionKeyEventRate:purchase" });
   });
 
   it("an empty property returns an empty list with GA4's empty reason; thresholding note passes through", async () => {
     f.report = () => reportOf(["sessionDefaultChannelGroup"], M, [], { rowCount: 0, metadata: { timeZone: "Europe/Berlin", currencyCode: "EUR", emptyReason: "No data for this date range", subjectToThresholding: true } });
-    const r = await kit.run("get_traffic_by_channel", {});
+    const r = await kit.run("get_ga4_traffic_by_channel", {});
     expect(r.data).toMatchObject({ channels: [], totals: null, data_quality: { empty_reason: "No data for this date range", subject_to_thresholding: true } });
     expect((r.data as any).data_quality.notes.join(" ")).toContain("thresholding");
   });
 });
 
-describe("get_campaign_traffic", () => {
+describe("get_ga4_campaign_traffic", () => {
   it("utm_only switches to the sessionManual* dimensions; filters are case-insensitive; (not set) is kept; truncated from rowCount", async () => {
     f.report = (b) => reportOf(b.dimensions.map((d: any) => d.name), b.metrics.map((m: any) => m.name), [[["facebook", "paid_social", "(not set)", "video_a", "(not set)"], ["50", "20", "0.4", "2", "0.04", "0", "45"]]], { rowCount: 7 });
-    const r = await kit.run("get_campaign_traffic", { utm_only: true, include_content_and_term: true, source_contains: "Face", medium_equals: "paid_social", campaign_contains: "BF", limit: 1 });
+    const r = await kit.run("get_ga4_campaign_traffic", { utm_only: true, include_content_and_term: true, source_contains: "Face", medium_equals: "paid_social", campaign_contains: "BF", limit: 1 });
     const b = runBody();
     expect(b.dimensions.map((d: any) => d.name)).toEqual(["sessionManualSource", "sessionManualMedium", "sessionManualCampaignName", "sessionManualAdContent", "sessionManualTerm"]);
     expect(b.dimensionFilter).toEqual({
@@ -85,17 +85,17 @@ describe("get_campaign_traffic", () => {
 
   it("default reads sessionSource/Medium/CampaignName and orders by the chosen metric", async () => {
     f.report = (b) => reportOf(b.dimensions.map((d: any) => d.name), b.metrics.map((m: any) => m.name), [[["google", "cpc", "Brand"], ["5", "4", "0.8", "1", "0.2", "10", "5"]]]);
-    const r = await kit.run("get_campaign_traffic", { order_by: "revenue" });
+    const r = await kit.run("get_ga4_campaign_traffic", { order_by: "revenue" });
     expect(runBody().dimensions.map((d: any) => d.name)).toEqual(["sessionSource", "sessionMedium", "sessionCampaignName"]);
     expect(runBody().orderBys).toEqual([{ desc: true, metric: { metricName: "totalRevenue" } }]);
     expect((r.data as any).rows[0]).toMatchObject({ campaign: "Brand", ad_content: null, term: null });
   });
 });
 
-describe("get_landing_page_performance", () => {
+describe("get_ga4_landing_page_performance", () => {
   it("min_sessions becomes a metric filter, channel an exact dimension filter; '(other)' is explained", async () => {
     f.report = (b) => reportOf([b.dimensions[0].name], b.metrics.map((m: any) => m.name), [[["/pricing"], ["120", "90", "0.75", "0.25", "64", "6", "0.05", "0"]], [["(other)"], ["30", "10", "0.33", "0.67", "20", "0", "0", "0"]]], { metadata: { timeZone: "Europe/Berlin", currencyCode: "EUR", dataLossFromOtherRow: true } });
-    const r = await kit.run("get_landing_page_performance", { min_sessions: 25, channel: "Paid Search", include_query_string: true, order_by: "engagement_rate" });
+    const r = await kit.run("get_ga4_landing_page_performance", { min_sessions: 25, channel: "Paid Search", include_query_string: true, order_by: "engagement_rate" });
     const b = runBody();
     expect(b.dimensions).toEqual([{ name: "landingPagePlusQueryString" }]);
     expect(b.metricFilter).toEqual({ filter: { fieldName: "sessions", numericFilter: { operation: "GREATER_THAN_OR_EQUAL", value: { int64Value: "25" } } } });
@@ -103,7 +103,7 @@ describe("get_landing_page_performance", () => {
     expect(b.orderBys).toEqual([{ desc: true, metric: { metricName: "engagementRate" } }]);
     expect(r.data).toMatchObject({ dimension: "landingPagePlusQueryString", rows: [{ landing_page: "/pricing", bounce_rate: 0.25, average_session_duration_seconds: 64 }, { landing_page: "(other)" }], data_quality: { other_row: true } });
     expect((r.data as any).note).toContain("'(other)'");
-    await kit.run("get_landing_page_performance", {});
+    await kit.run("get_ga4_landing_page_performance", {});
     expect(runBody(1).metricFilter).toBeUndefined();
   });
 });
@@ -143,7 +143,7 @@ describe("get_google_ads_traffic_in_ga4", () => {
   });
 });
 
-describe("get_conversion_events", () => {
+describe("get_ga4_conversion_events", () => {
   it("a key event created after the period ended is created_after_period, not created_during_period", async () => {
     f.keyEvents = [
       { name: "properties/123/keyEvents/1", eventName: "purchase", createTime: "2025-01-01T00:00:00Z" },
@@ -151,7 +151,7 @@ describe("get_conversion_events", () => {
       { name: "properties/123/keyEvents/3", eventName: "sign_up", createTime: "2026-11-05T12:00:00Z" },
     ];
     f.report = () => reportOf(["eventName"], ["eventCount", "keyEvents"], [[["purchase"], ["40", "40"]], [["sign_up"], ["9", "0"]]], { metadata: { timeZone: "Europe/Berlin", currencyCode: "EUR" } });
-    const r = await kit.run("get_conversion_events", { date_range: "LAST_MONTH" });
+    const r = await kit.run("get_ga4_conversion_events", { date_range: "LAST_MONTH" });
     expect(r.data).toMatchObject({
       period: { start_date: "2026-10-01", end_date: "2026-10-31" },
       key_events: [
@@ -169,7 +169,7 @@ describe("get_conversion_events", () => {
       { name: "properties/123/keyEvents/3", eventName: "add_to_cart", countingMethod: "ONCE_PER_EVENT", createTime: "2026-11-01T09:00:00Z" },
     ];
     f.report = () => reportOf(["eventName"], ["eventCount", "keyEvents"], [[["purchase"], ["40", "40"]], [["add_to_cart"], ["15", "12"]]], { metadata: { timeZone: "Europe/Berlin", currencyCode: "EUR", subjectToThresholding: true } });
-    const r = await kit.run("get_conversion_events", {});
+    const r = await kit.run("get_ga4_conversion_events", {});
     expect(r.data).toMatchObject({
       key_events: [
         { event_name: "add_to_cart", status: "created_during_period", event_count: 15, key_event_count: 12 },
@@ -184,7 +184,7 @@ describe("get_conversion_events", () => {
   });
 
   it("no key events: empty, no report call", async () => {
-    const r = await kit.run("get_conversion_events", { date_range: "LAST_7_DAYS" });
+    const r = await kit.run("get_ga4_conversion_events", { date_range: "LAST_7_DAYS" });
     expect(r.data).toMatchObject({ key_events: [], summary: { total: 0 }, quota: null });
     expect(f.dataCalls()).toHaveLength(0);
   });
@@ -192,7 +192,7 @@ describe("get_conversion_events", () => {
   it("more rows than the cap is refused (row_cap), never cut", async () => {
     f.keyEvents = [{ name: "properties/123/keyEvents/1", eventName: "purchase" }];
     f.report = () => reportOf(["eventName"], ["eventCount", "keyEvents"], [], { rowCount: 1001 });
-    const r = await kit.run("get_conversion_events", {});
+    const r = await kit.run("get_ga4_conversion_events", {});
     expect(r.error).toMatchObject({ code: "unsupported", details: { reason: "row_cap" } });
   });
 });

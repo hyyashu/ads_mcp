@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { EXPECTED, loadInventory } from "../../inventory";
-import { ToolRegistry, reconcile, validateTool } from "../../mcp/registry";
+import { type Limitation, ToolRegistry, reconcile, validateTool } from "../../mcp/registry";
 import type { ReadTool, WriteTool } from "../../mcp/tool";
 import { allTools } from "../../platforms";
 import { fixtureTools } from "../support/helpers";
@@ -62,14 +63,24 @@ describe("tool validation", () => {
 });
 
 describe("reconciliation against the inventory", () => {
-  it("production registry reconciles with no errors and exposes no fixtures", () => {
+  it("production registry reconciles with no errors, matches registry status fields, and exposes no fixtures", () => {
     const reg = new ToolRegistry(inv).registerAll(allTools());
-    const rec = reconcile(inv, reg, {});
+    const limitations = JSON.parse(readFileSync(new URL("../../../inventory/limitations.json", import.meta.url), "utf8")) as Record<string, Limitation>;
+    const rec = reconcile(inv, reg, limitations);
     expect(rec.errors).toEqual([]);
     expect(rec.rows).toHaveLength(EXPECTED.total);
     expect(rec.counts.implemented + rec.counts.external_limitation + rec.counts.pending).toBe(EXPECTED.total);
     // Nothing is exposed that does not have a real handler.
     expect(reg.list().every((t) => typeof (t.kind === "read" ? t.handler : t.execute) === "function")).toBe(true);
+    const mismatches = inv.flatMap((t) => {
+      const row = rec.rows.find((r) => r.name === t.name)!;
+      const expectedSchema = reg.has(t.name) ? "defined" : limitations[t.name] ? "external_limitation" : "needs_api_mapping";
+      const out: string[] = [];
+      if (t.implementation_status !== row.status) out.push(`${t.name}: implementation_status=${t.implementation_status} != ${row.status}`);
+      if (t.input_schema_status !== expectedSchema) out.push(`${t.name}: input_schema_status=${t.input_schema_status} != ${expectedSchema}`);
+      return out;
+    });
+    expect(mismatches).toEqual([]);
   });
 
   it("classifies implemented, limited and pending tools; flags contradictions", () => {

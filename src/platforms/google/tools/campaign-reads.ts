@@ -432,10 +432,10 @@ export const getProductGroups = googleRead({
   },
 });
 
-// -------------------------------------------------------------------------------------- discover_existing_assets
+// -------------------------------------------------------------------------------------- list_existing_assets
 const ASSET_TYPES = ["TEXT", "IMAGE", "YOUTUBE_VIDEO", "SITELINK", "CALLOUT", "STRUCTURED_SNIPPET", "CALL", "LEAD_FORM", "PRICE", "PROMOTION", "MOBILE_APP"] as const;
-export const discoverExistingAssets = googleRead({
-  name: "discover_existing_assets",
+export const listExistingAssets = googleRead({
+  name: "list_existing_assets",
   title: "Existing assets",
   description: "Lists assets already in the account's asset library (text, images, YouTube videos, sitelinks, callouts and more) with their content and approval status, so they can be reused instead of uploaded again. Optionally one type or a name filter. Fetched live.",
   input: z.object({ account_id: accountId, type: z.enum(ASSET_TYPES).optional(), name_contains: z.string().regex(/^[\w .-]{1,100}$/).optional(), limit: z.number().int().min(1).max(500).default(200) }),
@@ -464,4 +464,4 @@ export const discoverExistingAssets = googleRead({
   },
 });
 
-export const campaignReadTools = [getCampaignStructure, getCampaignTargeting, getCampaignLabels, getCampaignFrequencyCaps, listCampaignExtensions, listCallAssets, getConversionActionPerformance, getPlacementPerformance, getMerchantCenterLinks, getShoppingSettings, getProductGroups, discoverExistingAssets];
+export const campaignReadTools = [getCampaignStructure, getCampaignTargeting, getCampaignLabels, getCampaignFrequencyCaps, listCampaignExtensions, listCallAssets, getConversionActionPerformance, getPlacementPerformance, getMerchantCenterLinks, getShoppingSettings, getProductGroups, listExistingAssets];

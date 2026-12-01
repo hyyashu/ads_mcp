@@ -51,19 +51,20 @@ const googleDomain: [RegExp, string][] = [
   [/ad_group/, "ad_groups"],
   [/(^|_)ad(_|$)|ad_content|headline|description|creative/, "ads"],
   [/campaign/, "campaigns"],
-  [/anomaly|wasted|optimize|benchmark|usage|performance|business_profile|infer|suggest|research|validate|help_user|select_|gaql/, "analysis_and_helpers"],
+  [/anomaly|wasted|optimize|benchmark|usage|error_report|performance|business_profile|infer|suggest|research|validate|help_user|select_|gaql/, "analysis_and_helpers"],
 ];
 
 const googleApi: Rule[] = [
   // --- explicit special cases first
   [/^get_usage_status$/, { api: "Server usage metering (usage_counter) plus API quota state", feasibility: "internal", accountScope: "none", platformPermissions: [] }],
+  [/^get_tool_error_report$/, { api: "This server's tool_execution error records (no platform call)", feasibility: "internal", accountScope: "none", platformPermissions: [] }],
   [/^list_accounts$/, { api: "This server's connected_account table (no platform call)", feasibility: "internal", accountScope: "none", platformPermissions: [] }],
   [/^help_user_upload$/, { api: "Server-side guidance: asset specs and the HTTPS-URL upload path", feasibility: "internal", notes: "MCP has no binary upload channel: assets must be supplied as HTTPS URLs the server fetches and validates." }],
   [/^select_google_campaign_type$/, { api: "Deterministic decision logic over documented campaign-type eligibility", feasibility: "internal", accountScope: "none", platformPermissions: [] }],
   [/^get_benchmark_context$/, { api: "GAQL: the account's own history (prior periods) plus Google's official competitive metrics where exposed (impression share, lost impression share)", feasibility: "limitation_candidate", notes: "DECISION (owner, 2026-11-02): use account history and officially available competitive metrics only; never invent industry benchmarks. Which competitive metrics the API exposes for each campaign type must be verified against current docs; anything unavailable returns an explicit unsupported result." }],
   [/^infer_business_profile$/, { api: "GAQL: asset (business name, logo), customer, campaign final URLs; deterministic extraction", feasibility: "derived", notes: "No LLM inference: extracts only what the account already contains." }],
   [/^get_business_profile$/, { api: "GAQL: asset / customer_asset (BUSINESS_NAME, LOGO) plus customer (name, currency, time zone)", feasibility: "api", notes: "DECISION (owner, 2026-11-02): read supported business assets and account information from Google Ads. Nothing is stored by this server." }],
-  [/^save_business_profile$/, { api: "AssetService + CustomerAssetService (BUSINESS_NAME, LOGO)", feasibility: "api", notes: "DECISION (owner, 2026-11-02): update supported Google Ads business assets only. No arbitrary profile storage." }],
+  [/^update_business_profile$/, { api: "AssetService + CustomerAssetService (BUSINESS_NAME, LOGO)", feasibility: "api", notes: "DECISION (owner, 2026-11-02): update supported Google Ads business assets only. No arbitrary profile storage." }],
   [/^suggest_ad_content$/, { api: "GAQL: ad_group_ad_asset performance, plus character-limit validation", feasibility: "derived", notes: "No generative copy: returns the account's best-performing existing headlines/descriptions and validates limits. Generative suggestions would be invented content." }],
   [/^validate_video$/, { api: "YouTube Data API v3 videos.list (existence, privacy status, embeddable, duration) plus Google Ads video asset requirements", feasibility: "limitation_candidate", platformPermissions: ["https://www.googleapis.com/auth/adwords"], notes: "DECISION (owner, 2026-11-02): integrate the YouTube Data API. Needs a YOUTUBE_API_KEY (public video metadata) and quota; Ads-side checks are limited to the documented asset requirements. Whether Google Ads exposes a pre-flight video validation call is unverified." }],
   [/^validate_and_prepare_assets$/, { api: "Fetch + validate asset URLs against Google Ads asset specs (type, dimensions, size, ratio)", feasibility: "internal", notes: "SSRF-hardened fetch required (block private ranges, redirects, size caps)." }],
@@ -80,14 +81,14 @@ const googleApi: Rule[] = [
   [/^get_keyword_performance$/, { api: "GAQL: keyword_view with ad_group_criterion quality_info and position_estimates (v26 field reference)", feasibility: "api" }],
   [/^get_segment_performance$/, { api: "GAQL: campaign (device, hour, day_of_week segments), geographic_view (country, region, city), age_range_view, gender_view (v26 field reference)", feasibility: "api" }],
   [/^remove_negative_keywords_from_list$/, { api: "SharedCriterionService remove (sharedCriteria/{shared_set_id}~{criterion_id})", feasibility: "api" }],
-  [/^detach_negative_keyword_list_from_campaign$/, { api: "CampaignSharedSetService remove (campaignSharedSets/{campaign_id}~{shared_set_id})", feasibility: "api" }],
+  [/^unlink_negative_keyword_list$/, { api: "CampaignSharedSetService remove (campaignSharedSets/{campaign_id}~{shared_set_id})", feasibility: "api" }],
   [/^analyze_search_terms$/, { api: "GAQL: search_term_view metrics, deterministic classification", feasibility: "derived" }],
   [/^analyze_pmax_search_terms$/, { api: "GAQL: campaign_search_term_view / campaign_search_term_insight", feasibility: "derived" }],
   [/^analyze_pmax_search_categories$/, { api: "GAQL: campaign_search_term_insight (categories)", feasibility: "derived" }],
   [/^analyze_wasted_spend$/, { api: "GAQL: campaign/ad_group/keyword/search_term metrics, deterministic thresholds", feasibility: "derived" }],
   [/^explain_performance_anomaly$/, { api: "GAQL: metrics by date/segment, deterministic period comparison", feasibility: "derived" }],
   [/^optimize_budget_allocation$/, { api: "GAQL: campaign_budget + campaign metrics, deterministic reallocation math", feasibility: "derived" }],
-  [/^discover_existing_assets$/, { api: "GAQL: asset, asset_group_asset, campaign_asset, customer_asset", feasibility: "api" }],
+  [/^list_existing_assets$/, { api: "GAQL: asset, asset_group_asset, campaign_asset, customer_asset", feasibility: "api" }],
   [/^link_existing_assets$/, { api: "GAQL: asset, customer_asset, campaign_asset, ad_group_asset; CustomerAssetService / CampaignAssetService / AdGroupAssetService (creates links only, no AssetService create)", feasibility: "api", notes: "DECISION (owner, 2026-11-11): attach existing library assets (sitelink, callout, structured snippet, call) at account, campaign or ad group level. Business name is excluded: a campaign has one, set by add_business_name_asset." }],
   [/^update_extension_asset$/, { api: "AssetService update (sitelink, callout, structured snippet, call; update mask), GAQL: asset, customer_asset, campaign_asset, ad_group_asset for where it is used", feasibility: "api", notes: "DECISION (owner, 2026-11-11): edit mutable extension assets in place. Automatically created assets are refused." }],
   [/^exclude_account_assets_from_campaign$/, { api: "CampaignService update: campaign.excluded_parent_asset_field_types", feasibility: "api" }],
@@ -108,8 +109,8 @@ const googleApi: Rule[] = [
   [/^add_account_exclusions$/, { api: "CustomerNegativeCriterionService create (placements, YouTube channels and videos, mobile applications and app categories, content labels, IP blocks, the account-level negative keyword list, placement lists)", feasibility: "api" }],
   [/^remove_account_exclusions$/, { api: "CustomerNegativeCriterionService remove", feasibility: "api" }],
   [/^update_tracking_settings$/, { api: "CampaignService / AdGroupService update: tracking_url_template, final_url_suffix, url_custom_parameters", feasibility: "api" }],
-  [/^set_auto_tagging$/, { api: "GoogleAdsService.Mutate customer_operation (CustomerOperation, as CustomerService.MutateCustomer): customer.auto_tagging_enabled", feasibility: "api" }],
-  [/^set_location_bid_modifiers$/, { api: "CampaignCriterionService update: bid_modifier on LOCATION criteria", feasibility: "api" }],
+  [/^update_auto_tagging$/, { api: "GoogleAdsService.Mutate customer_operation (CustomerOperation, as CustomerService.MutateCustomer): customer.auto_tagging_enabled", feasibility: "api" }],
+  [/^update_location_bid_modifiers$/, { api: "CampaignCriterionService update: bid_modifier on LOCATION criteria", feasibility: "api" }],
   [/^get_entity_labels$/, { api: "GAQL: ad_group_label, ad_group_ad_label, ad_group_criterion_label", feasibility: "api" }],
   [/^add_entity_labels$/, { api: "CampaignLabelService / AdGroupLabelService / AdGroupAdLabelService / AdGroupCriterionLabelService create", feasibility: "api" }],
   [/^remove_entity_labels$/, { api: "CampaignLabelService / AdGroupLabelService / AdGroupAdLabelService / AdGroupCriterionLabelService remove", feasibility: "api" }],
@@ -192,7 +193,7 @@ const metaDomain: [RegExp, string][] = [
   [/_ad_set|adset/, "ad_sets"],
   [/(^|_)ads?$|meta_ad$/, "ads"],
   [/campaign/, "campaigns"],
-  [/performance|anomaly|waste|fatigue|budget|placements|analyze|diagnose|detect|optimize|validate|discover|select/, "analysis_and_helpers"],
+  [/performance|anomaly|waste|fatigue|budget|placements|analyze|diagnose|detect|optimize|validate|list_meta_assets|select/, "analysis_and_helpers"],
   [/page|instagram/, "assets"],
 ];
 
@@ -210,7 +211,7 @@ const metaApi: Rule[] = [
   [/^list_meta_pages$/, { api: "GET /{act}/promote_pages (v27.0)", feasibility: "api", platformPermissions: META_PAGES, notes: "Creating ads for a Page later also needs pages_manage_ads (promote_pages reference)." }],
   [/^list_meta_instagram_accounts$/, { api: "GET /{act}/instagram_accounts (v27.0)", feasibility: "api", platformPermissions: ["ads_read", "instagram_basic", "pages_read_engagement"] }],
   [/^list_meta_promotable_apps$/, { api: "GET /{act}/advertisable_applications (fields id,name) (v27.0)", feasibility: "api", platformPermissions: META_READ }],
-  [/^discover_meta_assets$/, { api: "GET /{act}/adimages + GET /{act}/advideos (v27.0)", feasibility: "api", platformPermissions: META_READ, notes: "The image and video library, for reuse in creatives (batch 4). Pages, Instagram accounts, pixels and audiences have their own list tools." }],
+  [/^list_meta_assets$/, { api: "GET /{act}/adimages + GET /{act}/advideos (v27.0)", feasibility: "api", platformPermissions: META_READ, notes: "The image and video library, for reuse in creatives (batch 4). Pages, Instagram accounts, pixels and audiences have their own list tools." }],
   [/^list_meta_campaigns$/, { api: "GET /{act}/campaigns", feasibility: "api" }],
   [/^list_meta_ad_sets$/, { api: "GET /{act}/adsets, or GET /{campaign_id}/adsets after an ownership check (v27.0; never requests meta_moment_maker_spec)", feasibility: "api", platformPermissions: META_READ }],
   [/^list_meta_ads$/, { api: "GET /{act}/ads, or GET /{campaign_id}/ads | /{adset_id}/ads after an ownership check (fields incl. creative{id,name}, issues_info; v27.0)", feasibility: "api", platformPermissions: META_READ }],
@@ -233,14 +234,14 @@ const metaApi: Rule[] = [
   [/^analyze_meta_catalog_performance$/, { api: "GET /{act}/insights level=adset (use_unified_attribution_setting=true), restricted to ad sets whose promoted_object.product_set_id is in /{catalog}/product_sets; fixed-rule flags (v27.0)", feasibility: "derived", platformPermissions: META_CATALOG }],
   [/^get_meta_product_performance$/, { api: "GET /{act}/insights level=adset (use_unified_attribution_setting=true), restricted to ad sets whose promoted_object.product_set_id is in /{catalog}/product_sets, breakdowns=product_id (v27.0)", feasibility: "derived", platformPermissions: META_CATALOG, notes: "REDUCED: product_id is a Type 2 breakdown, so off-Meta conversions are not split by product; delivery metrics only." }],
   [/^analyze_meta_wasted_spend$/, { api: "GET /{act}/insights (level=campaign|adset|ad), fixed rule spend >= min_spend and conversions = 0 (v27.0)", feasibility: "derived", platformPermissions: META_READ }],
-  [/^detect_meta_catalog_waste$/, { api: "GET /{act}/insights level=adset (use_unified_attribution_setting=true), restricted to ad sets whose promoted_object.product_set_id is in /{catalog}/product_sets (+ breakdowns=product_id) and /{catalog}/products error_type=PRODUCT_NOT_APPROVED | filter availability eq out of stock; fixed rules (v27.0)", feasibility: "derived", platformPermissions: META_CATALOG, notes: "The format of product_id breakdown values is not documented; they are matched to an item's id or retailer_id and the rest counted as unmatched." }],
+  [/^analyze_meta_catalog_waste$/, { api: "GET /{act}/insights level=adset (use_unified_attribution_setting=true), restricted to ad sets whose promoted_object.product_set_id is in /{catalog}/product_sets (+ breakdowns=product_id) and /{catalog}/products error_type=PRODUCT_NOT_APPROVED | filter availability eq out of stock; fixed rules (v27.0)", feasibility: "derived", platformPermissions: META_CATALOG, notes: "The format of product_id breakdown values is not documented; they are matched to an item's id or retailer_id and the rest counted as unmatched." }],
   [/^compare_meta_catalog_product_sets$/, { api: "GET /{act}/insights level=adset (use_unified_attribution_setting=true), restricted to ad sets whose promoted_object.product_set_id is in /{catalog}/product_sets, summed per product set (v27.0)", feasibility: "derived", platformPermissions: META_CATALOG }],
-  [/^detect_meta_creative_fatigue$/, { api: "GET /{act}/insights level=ad, two equal time_range windows, fixed-rule frequency/CTR/CPM signals (v27.0)", feasibility: "derived", platformPermissions: META_READ }],
-  [/^diagnose_meta_catalog_funnel$/, { api: "GET /{act}/insights (level=account, or the catalog's ad sets) actions offsite_conversion.fb_pixel_view_content | add_to_cart | initiate_checkout | purchase (v27.0)", feasibility: "derived", platformPermissions: META_CATALOG, notes: "Pixel (website) events only; app events and on-Meta checkouts are not included." }],
+  [/^analyze_meta_creative_fatigue$/, { api: "GET /{act}/insights level=ad, two equal time_range windows, fixed-rule frequency/CTR/CPM signals (v27.0)", feasibility: "derived", platformPermissions: META_READ }],
+  [/^analyze_meta_catalog_funnel$/, { api: "GET /{act}/insights (level=account, or the catalog's ad sets) actions offsite_conversion.fb_pixel_view_content | add_to_cart | initiate_checkout | purchase (v27.0)", feasibility: "derived", platformPermissions: META_CATALOG, notes: "Pixel (website) events only; app events and on-Meta checkouts are not included." }],
   [/^explain_meta_anomaly$/, { api: "GET /{act}/insights for two time_range periods at campaign|adset|ad level; additive delta decomposition (v27.0)", feasibility: "derived", platformPermissions: META_READ }],
   [/^optimize_meta_budget$/, { api: "GET /{act}/insights + GET /{act}/campaigns|adsets budgets; share-of-spend vs share-of-conversions rules, no amounts (v27.0)", feasibility: "derived", platformPermissions: META_READ }],
   [/^optimize_meta_placements$/, { api: "GET /{act}/insights breakdowns=publisher_platform,platform_position, fixed-rule flags (v27.0)", feasibility: "derived", platformPermissions: META_READ }],
-  [/^validate_catalog_readiness$/, { api: "GET /{catalog} product_count, /{catalog}/products?error_type=...&summary=total_count (PRODUCT_NOT_APPROVED, EMPTY_*), /{catalog}/external_event_sources (v27.0)", feasibility: "derived", platformPermissions: META_CATALOG, notes: "The diagnostics edge's ProductCatalogDiagnosticGroup shape is not documented, so it is not used." }],
+  [/^validate_meta_catalog_readiness$/, { api: "GET /{catalog} product_count, /{catalog}/products?error_type=...&summary=total_count (PRODUCT_NOT_APPROVED, EMPTY_*), /{catalog}/external_event_sources (v27.0)", feasibility: "derived", platformPermissions: META_CATALOG, notes: "The diagnostics edge's ProductCatalogDiagnosticGroup shape is not documented, so it is not used." }],
   [/^(pause|resume)_meta_campaign$/, { api: "POST /{campaign_id} status=PAUSED|ACTIVE", feasibility: "api" }],
   [/^duplicate_meta_campaign$/, { api: "POST /{campaign_id}/copies (deep_copy, rename_options, status_option=PAUSED; returns copied_campaign_id) (v27.0)", feasibility: "api", notes: "Synchronous only: deep copies are limited to 3 ads (Meta's synchronous limit); larger ones are refused. verify() finds the copy through source_campaign_id." }],
   [/^create_meta_(image|video|carousel)_campaign$/, { api: "POST /{act}/campaigns -> /{act}/adsets -> /{act}/adcreatives (object_story_spec link_data / video_data / child_attachments) -> /{act}/ads, all PAUSED (v27.0)", feasibility: "api", platformPermissions: META_CREATE, notes: "Existing library images/videos only (no uploads); website destinations only. Not atomic: each step is sent once, a later failure reports the ids already created; verify() finds objects by their unique names." }],
@@ -276,9 +277,9 @@ const GTM_PUBLISH = [G("tagmanager.publish")];
 
 const productDomain: [RegExp, string][] = [
   [/^get_property_links$/, "connections"],
-  [/^(analyze_paid_organic_overlap|find_organic_keyword_gaps|audit_ad_landing_pages|compare_conversion_tracking|analyze_meta_traffic_quality|get_channel_mix|check_utm_tagging|analyze_brand_search_trend|find_converting_terms_without_content|audit_tracking_setup|analyze_paid_search_on_site)$/, "combined"],
+  [/^(analyze_paid_organic_overlap|find_organic_keyword_gaps|audit_ad_landing_pages|compare_conversion_tracking|analyze_meta_traffic_quality|analyze_channel_mix|audit_utm_tagging|analyze_brand_search_trend|find_converting_terms_without_content|audit_tracking_setup|analyze_paid_search_on_site)$/, "combined"],
   [/bing/, "bing_webmaster"],
-  [/gsc|search_|sitemap|inspect_url|top_(queries|pages)/, "search_console"],
+  [/gsc|search_|sitemap|inspect_gsc_url|top_(queries|pages)/, "search_console"],
   [/gtm/, "tag_manager"],
   [/.*/, "analytics"],
 ];
@@ -291,8 +292,8 @@ const combinedApi: Rule[] = [
   [/^audit_ad_landing_pages$/, { api: "Google Ads ad final URLs (GAQL) and/or Meta creatives + GA4 runReport (landingPage) + GSC urlInspection.index.inspect (sampled: 2,000/day per site) and/or Bing GET GetUrlInfo (sampled)", feasibility: "derived", platformPermissions: [...GADS, ...GA4_READ, ...GSC_READ, "ads_read", ...BING_R], notes: "URL inspection is quota-limited, so it samples and says so. Bing GetUrlInfo has no documented 'indexed' verdict: it reports Bing's index details (discovery and crawl dates)." }],
   [/^compare_conversion_tracking$/, { api: "GA4 runReport (keyEvents by sessionGoogleAdsCampaignName / sessionCampaignName) + Google Ads conversions (GAQL) or Meta insights actions", feasibility: "derived", platformPermissions: [...GA4_READ, ...GADS], notes: "Reports the gap and the known reasons a gap is normal (attribution model, window, time zone); never claims one side is right." }],
   [/^analyze_meta_traffic_quality$/, { api: "Meta GET /{ad_id}?fields=url_tags,creative + GA4 runReport (sessionSource, sessionMedium, sessionCampaignName)", feasibility: "derived", platformPermissions: ["ads_read", ...GA4_READ], notes: "GA4 has no Meta dimensions: matched through UTM tags only, with a list of campaigns it could not match." }],
-  [/^get_channel_mix$/, { api: "GA4 runReport (sessionDefaultChannelGroup) + spend from linked ad accounts", feasibility: "derived", platformPermissions: [...GA4_READ] }],
-  [/^check_utm_tagging$/, { api: "Google Ads customer.auto_tagging_enabled + tracking templates (GAQL), Meta url_tags, GA4 runReport (sessionManual* UTM dimensions)", feasibility: "derived", platformPermissions: [...GA4_READ, ...GADS, "ads_read"] }],
+  [/^analyze_channel_mix$/, { api: "GA4 runReport (sessionDefaultChannelGroup) + spend from linked ad accounts", feasibility: "derived", platformPermissions: [...GA4_READ] }],
+  [/^audit_utm_tagging$/, { api: "Google Ads customer.auto_tagging_enabled + tracking templates (GAQL), Meta url_tags, GA4 runReport (sessionManual* UTM dimensions)", feasibility: "derived", platformPermissions: [...GA4_READ, ...GADS, "ads_read"] }],
   [/^analyze_brand_search_trend$/, { api: "GSC searchAnalytics.query (date, query filtered to brand terms) + spend from linked ad accounts; with search_engine bing/both, Bing GET GetQueryStats (find branded top queries) + GetQueryTrafficStats per branded query (at most 20) + GetRankAndTrafficStats", feasibility: "derived", platformPermissions: [...GSC_READ, ...GADS, "ads_read", ...BING_R], notes: "A trend next to spend only: no causal claim. Bing has no brand filter: only its top queries containing a brand term are counted, and the output says branded traffic is undercounted." }],
   [/^find_converting_terms_without_content$/, { api: "Google Ads search_term_view with conversions (GAQL) + GSC searchAnalytics.query (query) and/or Bing GET GetQueryStats (weekly buckets)", feasibility: "derived", platformPermissions: [...GADS, ...GSC_READ, ...BING_R], notes: "search_engine google (default) / bing / both; Bing lists only its top queries, which the output states." }],
   [/^audit_tracking_setup$/, { api: "GTM live version (versions.live) + GA4 Admin keyEvents.list + Google Ads conversion_action (GAQL) + Meta adspixels", feasibility: "derived", platformPermissions: [...GTM_READ, ...GA4_READ, ...GADS], notes: "Recognises tags only by documented tag types and snippets." }],
@@ -302,12 +303,12 @@ const combinedApi: Rule[] = [
 const productApi: Rule[] = [
   // ---- Search Console (webmasters v3 at www.googleapis.com, URL Inspection at searchconsole.googleapis.com)
   [/^list_gsc_sites$/, { api: "GET webmasters/v3/sites (siteEntry: siteUrl, permissionLevel)", feasibility: "api", platformPermissions: GSC_READ }],
-  [/^(get_search_performance|get_top_queries|get_top_pages|get_search_appearance)$/, { api: "POST webmasters/v3/sites/{siteUrl}/searchAnalytics/query (rowLimit up to 25,000, startRow paging)", feasibility: "api", platformPermissions: GSC_READ }],
-  [/^compare_search_periods$/, { api: "POST webmasters/v3/sites/{siteUrl}/searchAnalytics/query for two periods, deterministic diff", feasibility: "derived", platformPermissions: GSC_READ }],
-  [/^inspect_url$/, { api: "POST searchconsole.googleapis.com/v1/urlInspection/index:inspect", feasibility: "api", platformPermissions: GSC_READ, notes: "600/min and 2,000/day per site." }],
-  [/^list_sitemaps$/, { api: "GET webmasters/v3/sites/{siteUrl}/sitemaps", feasibility: "api", platformPermissions: GSC_READ }],
-  [/^submit_sitemap$/, { api: "PUT webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath}", feasibility: "api", platformPermissions: GSC_WRITE }],
-  [/^delete_sitemap$/, { api: "DELETE webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath}", feasibility: "api", platformPermissions: GSC_WRITE }],
+  [/^(get_gsc_search_performance|get_gsc_top_queries|get_gsc_top_pages|get_gsc_search_appearance)$/, { api: "POST webmasters/v3/sites/{siteUrl}/searchAnalytics/query (rowLimit up to 25,000, startRow paging)", feasibility: "api", platformPermissions: GSC_READ }],
+  [/^compare_gsc_search_periods$/, { api: "POST webmasters/v3/sites/{siteUrl}/searchAnalytics/query for two periods, deterministic diff", feasibility: "derived", platformPermissions: GSC_READ }],
+  [/^inspect_gsc_url$/, { api: "POST searchconsole.googleapis.com/v1/urlInspection/index:inspect", feasibility: "api", platformPermissions: GSC_READ, notes: "600/min and 2,000/day per site." }],
+  [/^list_gsc_sitemaps$/, { api: "GET webmasters/v3/sites/{siteUrl}/sitemaps", feasibility: "api", platformPermissions: GSC_READ }],
+  [/^submit_gsc_sitemap$/, { api: "PUT webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath}", feasibility: "api", platformPermissions: GSC_WRITE }],
+  [/^remove_gsc_sitemap$/, { api: "DELETE webmasters/v3/sites/{siteUrl}/sitemaps/{feedpath}", feasibility: "api", platformPermissions: GSC_WRITE }],
   [/^add_gsc_site$/, { api: "PUT webmasters/v3/sites/{siteUrl}", feasibility: "api", platformPermissions: GSC_WRITE, notes: "Ownership must still be verified in Search Console. Acts on the connection of the named site account." }],
   [/^remove_gsc_site$/, { api: "DELETE webmasters/v3/sites/{siteUrl}", feasibility: "api", platformPermissions: GSC_WRITE }],
   // ---- Bing Webmaster Tools (JSON API at www.bing.com/webmaster/api.svc/json/{Method}, OAuth Bearer)
@@ -336,7 +337,7 @@ const productApi: Rule[] = [
   [/^submit_bing_urls$/, { api: "POST SubmitUrl / SubmitUrlBatch (at most 500 per batch, within GetUrlSubmissionQuota)", feasibility: "api", platformPermissions: BING_W }],
   [/^get_bing_submission_quota$/, { api: "GET GetUrlSubmissionQuota + GetContentSubmissionQuota", feasibility: "api", platformPermissions: BING_R }],
   [/^submit_bing_content$/, { api: "POST SubmitContent", feasibility: "api", platformPermissions: BING_W }],
-  [/^fetch_url_as_bingbot$/, { api: "POST FetchUrl", feasibility: "api", platformPermissions: BING_W, notes: "Asks Bingbot to fetch the page; changes nothing on the site or in the index." }],
+  [/^submit_bing_url_fetch$/, { api: "POST FetchUrl", feasibility: "api", platformPermissions: BING_W, notes: "Asks Bingbot to fetch the page; changes nothing on the site or in the index." }],
   [/^list_bing_fetched_urls$/, { api: "GET GetFetchedUrls", feasibility: "api", platformPermissions: BING_R }],
   [/^get_bing_fetched_url$/, { api: "GET GetFetchedUrlDetails", feasibility: "api", platformPermissions: BING_R }],
   [/^get_bing_crawl_stats$/, { api: "GET GetCrawlStats", feasibility: "api", platformPermissions: BING_R }],
@@ -352,8 +353,8 @@ const productApi: Rule[] = [
   [/^list_bing_connected_pages$/, { api: "GET GetConnectedPages", feasibility: "api", platformPermissions: BING_R }],
   [/^add_bing_connected_page$/, { api: "POST AddConnectedPage", feasibility: "api", platformPermissions: BING_W }],
   [/^list_bing_blocked_urls$/, { api: "GET GetBlockedUrls", feasibility: "api", platformPermissions: BING_R }],
-  [/^block_bing_url$/, { api: "POST AddBlockedUrl", feasibility: "api", platformPermissions: BING_W, notes: "Removes the page or directory from Bing results." }],
-  [/^unblock_bing_url$/, { api: "POST RemoveBlockedUrl", feasibility: "api", platformPermissions: BING_W }],
+  [/^add_bing_url_block$/, { api: "POST AddBlockedUrl", feasibility: "api", platformPermissions: BING_W, notes: "Removes the page or directory from Bing results." }],
+  [/^remove_bing_url_block$/, { api: "POST RemoveBlockedUrl", feasibility: "api", platformPermissions: BING_W }],
   [/^list_bing_preview_blocks$/, { api: "GET GetActivePagePreviewBlocks", feasibility: "api", platformPermissions: BING_R }],
   [/^add_bing_preview_block$/, { api: "POST AddPagePreviewBlock", feasibility: "api", platformPermissions: BING_W }],
   [/^remove_bing_preview_block$/, { api: "POST RemovePagePreviewBlock", feasibility: "api", platformPermissions: BING_W }],
@@ -364,7 +365,7 @@ const productApi: Rule[] = [
   [/^add_bing_url_parameter$/, { api: "POST AddQueryParameter", feasibility: "api", platformPermissions: BING_W, notes: "Bing then treats URLs differing only in this parameter as one page." }],
   [/^update_bing_url_parameter$/, { api: "POST EnableDisableQueryParameter", feasibility: "api", platformPermissions: BING_W }],
   [/^remove_bing_url_parameter$/, { api: "POST RemoveQueryParameter", feasibility: "api", platformPermissions: BING_W }],
-  [/^list_bing_country_targeting$/, { api: "GET GetCountryRegionSettings", feasibility: "api", platformPermissions: BING_R }],
+  [/^list_bing_country_targets$/, { api: "GET GetCountryRegionSettings", feasibility: "api", platformPermissions: BING_R }],
   [/^add_bing_country_targeting$/, { api: "POST AddCountryRegionSettings", feasibility: "api", platformPermissions: BING_W }],
   [/^remove_bing_country_targeting$/, { api: "POST RemoveCountryRegionSettings", feasibility: "api", platformPermissions: BING_W }],
   // ---- GA4 (Admin API v1beta/v1alpha, Data API v1beta/v1alpha)
@@ -374,13 +375,13 @@ const productApi: Rule[] = [
   [/^run_ga4_pivot_report$/, { api: "Data v1beta properties:runPivotReport", feasibility: "api", platformPermissions: GA4_READ }],
   [/^run_ga4_funnel_report$/, { api: "Data v1alpha properties:runFunnelReport (alpha API)", feasibility: "api", platformPermissions: GA4_READ }],
   [/^get_ga4_realtime$/, { api: "Data v1beta properties:runRealtimeReport", feasibility: "api", platformPermissions: GA4_READ }],
-  [/^(get_traffic_by_channel|get_campaign_traffic|get_landing_page_performance|get_google_ads_traffic_in_ga4|get_conversion_events)$/, { api: "Data v1beta properties:runReport with fixed dimensions and metrics", feasibility: "api", platformPermissions: GA4_READ }],
+  [/^(get_ga4_traffic_by_channel|get_ga4_campaign_traffic|get_ga4_landing_page_performance|get_google_ads_traffic_in_ga4|get_ga4_conversion_events)$/, { api: "Data v1beta properties:runReport with fixed dimensions and metrics", feasibility: "api", platformPermissions: GA4_READ }],
   [/^get_ga4_ads_links$/, { api: "Admin v1beta properties.googleAdsLinks.list", feasibility: "api", platformPermissions: GA4_READ }],
   [/^get_ga4_attribution_settings$/, { api: "Admin v1alpha properties.getAttributionSettings (alpha API)", feasibility: "api", platformPermissions: GA4_READ }],
   [/^get_ga4_change_history$/, { api: "Admin v1beta accounts:searchChangeHistoryEvents", feasibility: "api", platformPermissions: GA4_READ, notes: "Check the method's scope before building: it may need analytics.edit." }],
-  [/^create_key_event$/, { api: "Admin v1beta properties.keyEvents.create", feasibility: "api", platformPermissions: GA4_WRITE }],
-  [/^remove_key_event$/, { api: "Admin v1beta properties.keyEvents.delete", feasibility: "api", platformPermissions: GA4_WRITE }],
-  [/^create_custom_dimension$/, { api: "Admin v1beta properties.customDimensions.create", feasibility: "api", platformPermissions: GA4_WRITE }],
+  [/^create_ga4_key_event$/, { api: "Admin v1beta properties.keyEvents.create", feasibility: "api", platformPermissions: GA4_WRITE }],
+  [/^remove_ga4_key_event$/, { api: "Admin v1beta properties.keyEvents.delete", feasibility: "api", platformPermissions: GA4_WRITE }],
+  [/^create_ga4_custom_dimension$/, { api: "Admin v1beta properties.customDimensions.create", feasibility: "api", platformPermissions: GA4_WRITE }],
   [/^create_ga4_audience$/, { api: "Admin v1alpha properties.audiences.create (alpha API)", feasibility: "api", platformPermissions: GA4_WRITE }],
   // ---- Tag Manager (tagmanager v2)
   [/^list_gtm_containers$/, { api: "GET tagmanager/v2/accounts + accounts/{a}/containers", feasibility: "api", platformPermissions: GTM_READ }],
@@ -398,7 +399,7 @@ const productApi: Rule[] = [
 // create/update_gtm_tag are high_impact (owner-approved 2026-11-10, stricter than design section 6): a custom HTML tag is code
 // that will run on the customer's website once published, so a second person approves even the draft.
 const productRisk: Record<string, Risk> = {
-  create_key_event: "high_impact",
+  create_ga4_key_event: "high_impact",
   create_gtm_tag: "high_impact",
   update_gtm_tag: "high_impact",
   publish_gtm_version: "destructive",
@@ -408,7 +409,7 @@ const productRisk: Record<string, Risk> = {
   add_bing_site_user: "high_impact",
   submit_bing_site_move: "destructive",
   update_bing_crawl_settings: "high_impact",
-  block_bing_url: "destructive",
+  add_bing_url_block: "destructive",
   add_bing_preview_block: "high_impact",
   add_bing_sitelink_block: "high_impact",
   add_bing_url_parameter: "high_impact",
@@ -417,7 +418,7 @@ const productRisk: Record<string, Risk> = {
 };
 const PRODUCTS = new Set(["google_search_console", "google_analytics", "google_tag_manager", "bing_webmaster"]);
 
-const googleHighImpact = /^create_(search|shopping|pmax|demandgen|app|youtube)_campaign$|^resume_(campaign|ad_group|ad)$|^update_campaign$|^update_bid_strategy$|^bulk_update_|^replace_demandgen_audiences$|^(create|update)_conversion_action$|^link_merchant_center$|^set_campaign_ad_schedule$|^set_.*device_bid_modifiers$|^update_campaign_dates$|^apply_recommendations$|^upload_call_conversions$|^upload_conversion_adjustments$|^update_conversion_goals$|^create_conversion_value_rule$|^add_account_exclusions$|^set_auto_tagging$|^set_location_bid_modifiers$|^assign_bid_strategy$|^create_(seasonality_adjustment|data_exclusion|experiment)$|^(schedule|end|promote)_experiment$|^request_policy_exemption$|^update_user_access$|^invite_user$|^(create|link)_client_account$/;
+const googleHighImpact = /^create_(search|shopping|pmax|demandgen|app|youtube)_campaign$|^resume_(campaign|ad_group|ad)$|^update_campaign$|^update_bid_strategy$|^bulk_update_|^update_demandgen_audiences$|^(create|update)_conversion_action$|^link_merchant_center$|^update_campaign_ad_schedule$|^update_.*device_bid_modifiers$|^update_campaign_dates$|^apply_recommendations$|^upload_call_conversions$|^upload_conversion_adjustments$|^update_conversion_goals$|^create_conversion_value_rule$|^add_account_exclusions$|^update_auto_tagging$|^update_location_bid_modifiers$|^assign_bid_strategy$|^create_(seasonality_adjustment|data_exclusion|experiment)$|^(schedule|end|promote)_experiment$|^request_policy_exemption$|^update_user_access$|^invite_user$|^(create|link)_client_account$/;
 const metaHighImpact = /^create_meta_.*_campaign$|^duplicate_meta_campaign$|^resume_meta_campaign$|^update_meta_(campaign|catalog_campaign|ad_set|catalog_ad_set|ad|catalog_ad)$|^add_meta_(ad_set|catalog_ad_set|ad|catalog_ad)$|^create_meta_dco_ad$/;
 
 function firstMatch<T>(rules: [RegExp, T][], name: string, fallback: T): T {

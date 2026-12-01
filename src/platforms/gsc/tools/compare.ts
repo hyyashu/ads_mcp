@@ -59,8 +59,8 @@ async function readSide(gsc: GscClient, base: Omit<SaRequest, "startDate" | "end
   return { map, truncated: rows.truncated, totals: metrics(totals.rows[0]), rowsRead: rows.rows.length };
 }
 
-export const compareSearchPeriods = gscRead({
-  name: "compare_search_periods",
+export const compareGscSearchPeriods = gscRead({
+  name: "compare_gsc_search_periods",
   title: "Compare search periods",
   description:
     "Compares two periods of Google Search data for a site, by query or by page: risers and fallers by clicks, new and lost keys, with the change in clicks, impressions and position, plus the change in Google's totals. The previous period defaults to the same length immediately before. A key missing from a period that was cut at scan_limit is reported as beyond_cap (unknown), never as zero. Dates are Pacific Time.",

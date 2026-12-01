@@ -19,7 +19,7 @@ describe("implementation plan (inventory/mapping.ts)", () => {
   it("risk tiers agree with the inventory: reads are read, deletes are destructive, other mutations are write or high_impact", () => {
     // Design 2026-11-10 section 6: publishing a Tag Manager version changes the live site with no API undo.
     // Bing (2026-11-10): removing pages from Bing results and moving the site are destructive although they create a setting.
-    const destructiveUpdates = new Set(["publish_gtm_version", "block_bing_url", "submit_bing_site_move"]);
+    const destructiveUpdates = new Set(["publish_gtm_version", "add_bing_url_block", "submit_bing_site_move"]);
     for (const t of inv) {
       const { risk } = mapTool(t);
       if (!t.modifies_data) expect(risk, t.name).toBe("read");
@@ -58,9 +58,9 @@ describe("implementation plan (inventory/mapping.ts)", () => {
 
   it("Search Console, GA4 and Tag Manager tiers follow design section 6", () => {
     const risk = (n: string) => mapTool(inv.find((t) => t.name === n)!).risk;
-    expect(Object.fromEntries(["submit_sitemap", "add_gsc_site", "delete_sitemap", "remove_gsc_site", "create_key_event", "remove_key_event", "create_custom_dimension", "create_ga4_audience", "create_gtm_tag", "update_gtm_tag", "create_gtm_trigger", "create_gtm_version", "publish_gtm_version"].map((n) => [n, risk(n)]))).toEqual({
-      submit_sitemap: "write", add_gsc_site: "write", delete_sitemap: "destructive", remove_gsc_site: "destructive",
-      create_key_event: "high_impact", remove_key_event: "destructive", create_custom_dimension: "write", create_ga4_audience: "write",
+    expect(Object.fromEntries(["submit_gsc_sitemap", "add_gsc_site", "remove_gsc_sitemap", "remove_gsc_site", "create_ga4_key_event", "remove_ga4_key_event", "create_ga4_custom_dimension", "create_ga4_audience", "create_gtm_tag", "update_gtm_tag", "create_gtm_trigger", "create_gtm_version", "publish_gtm_version"].map((n) => [n, risk(n)]))).toEqual({
+      submit_gsc_sitemap: "write", add_gsc_site: "write", remove_gsc_sitemap: "destructive", remove_gsc_site: "destructive",
+      create_ga4_key_event: "high_impact", remove_ga4_key_event: "destructive", create_ga4_custom_dimension: "write", create_ga4_audience: "write",
       create_gtm_tag: "high_impact", update_gtm_tag: "high_impact", create_gtm_trigger: "write", create_gtm_version: "write", publish_gtm_version: "destructive",
     });
   });

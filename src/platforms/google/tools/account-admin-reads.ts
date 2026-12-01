@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ToolError } from "../../../mcp/errors";
+import { ymdSchema } from "../../core/report-math";
 import type { GoogleAdsClient, Row } from "../client";
-import { Gaql, fromMicros, isRealDate, lit, pick } from "../gaql";
+import { Gaql, fromMicros, lit, pick } from "../gaql";
 import { accountId, googleRead, idSchema, str } from "./common";
 
 /** Micros as currency units, or null when Google did not return the field (an unset limit is not zero). */
@@ -217,7 +218,7 @@ const CONVERSATION_FIELDS = [
   "local_services_lead_conversation.phone_call_details.call_duration_millis", "local_services_lead_conversation.phone_call_details.call_recording_url", "local_services_lead_conversation.message_details.text", "local_services_lead_conversation.message_details.attachment_urls",
 ];
 const conversationOut = z.object({ conversation_id: z.string(), lead_id: z.string().nullable(), channel: z.string().nullable(), participant: z.string().nullable(), at: z.string().nullable(), call_duration_seconds: z.number().nullable(), call_recording_url: z.string().nullable(), message_text: z.string().nullable(), attachment_urls: z.array(z.string()) });
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, "not a real date");
+const day = ymdSchema();
 
 export const getLocalServicesLeads = googleRead({
   name: "get_local_services_leads",

@@ -83,7 +83,7 @@ const u = (s: string) => `${s} ${n}`;
 
 describe("registration", () => {
   it("registers the ten tools with the inventory's risk tiers", () => {
-    const want: Record<string, string> = { create_negative_keyword_list: "write", add_negative_keywords_to_list: "write", attach_negative_keyword_list_to_campaign: "write", pause_ad: "write", resume_ad: "high_impact", remove_ad: "destructive", bulk_update_ad_status: "high_impact" };
+    const want: Record<string, string> = { create_negative_keyword_list: "write", add_negative_keywords_to_list: "write", link_negative_keyword_list: "write", pause_ad: "write", resume_ad: "high_impact", remove_ad: "destructive", bulk_update_ad_status: "high_impact" };
     for (const [name, risk] of Object.entries(want)) { const t = d.registry.get(name)!; expect(t.kind === "write" && t.risk).toBe(risk); }
     for (const r of ["get_negative_keyword_list", "get_ad_creative", "get_ad_performance"]) expect(d.registry.get(r)!.kind).toBe("read");
   });
@@ -135,9 +135,9 @@ describe("add_negative_keywords_to_list", () => {
   });
 });
 
-describe("attach_negative_keyword_list_to_campaign", () => {
+describe("link_negative_keyword_list", () => {
   it("attaches and confirms the link", async () => {
-    const r = await run("attach_negative_keyword_list_to_campaign", { campaign_id: "12", shared_set_id: "900" });
+    const r = await run("link_negative_keyword_list", { campaign_id: "12", shared_set_id: "900" });
     expect(r.approval?.summary).toContain('Attach negative keyword list "Brand safety" (2 keywords) to campaign "Generic"');
     const done = await approve(r.approval!.approval_id);
     expect(done.status).toBe("executed");
@@ -146,14 +146,14 @@ describe("attach_negative_keyword_list_to_campaign", () => {
   });
 
   it("refuses already-attached, removed campaigns and unknown ids", async () => {
-    expect((await run("attach_negative_keyword_list_to_campaign", { campaign_id: "11", shared_set_id: "900" })).error?.message).toContain("already attached");
-    expect((await run("attach_negative_keyword_list_to_campaign", { campaign_id: "13", shared_set_id: "900" })).error?.message).toContain("removed");
-    expect((await run("attach_negative_keyword_list_to_campaign", { campaign_id: "99", shared_set_id: "900" })).error?.code).toBe("not_found");
-    expect((await run("attach_negative_keyword_list_to_campaign", { campaign_id: "12", shared_set_id: "999" })).error?.code).toBe("not_found");
+    expect((await run("link_negative_keyword_list", { campaign_id: "11", shared_set_id: "900" })).error?.message).toContain("already attached");
+    expect((await run("link_negative_keyword_list", { campaign_id: "13", shared_set_id: "900" })).error?.message).toContain("removed");
+    expect((await run("link_negative_keyword_list", { campaign_id: "99", shared_set_id: "900" })).error?.code).toBe("not_found");
+    expect((await run("link_negative_keyword_list", { campaign_id: "12", shared_set_id: "999" })).error?.code).toBe("not_found");
   });
 
   it("fails safely if the list changed after the request", async () => {
-    const r = await run("attach_negative_keyword_list_to_campaign", { campaign_id: "14", shared_set_id: "900" });
+    const r = await run("link_negative_keyword_list", { campaign_id: "14", shared_set_id: "900" });
     members.push({ id: "77", setId: "900", text: "new", match: "EXACT" });
     const done = await approve(r.approval!.approval_id);
     expect(done.status).toBe("failed");

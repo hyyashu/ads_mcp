@@ -325,11 +325,11 @@ describe("remove and status", () => {
     expect((await run("remove_extensions", { field_type: "CALLOUT", asset_ids: ["500"] })).error?.message).toContain("Not linked");
   });
 
-  it("set_call_asset_status updates the link status with a mask", async () => {
-    const r = await run("set_call_asset_status", { asset_ids: ["600"], status: "PAUSED" });
+  it("update_call_asset_status updates the link status with a mask", async () => {
+    const r = await run("update_call_asset_status", { asset_ids: ["600"], status: "PAUSED" });
     expect((await approve(r.approval!.approval_id)).status).toBe("executed");
     expect(mutates[0]).toEqual([{ campaignAssetOperation: { update: { resourceName: `${C}/campaignAssets/11~600~CALL`, status: "PAUSED" }, updateMask: "status" } }]);
-    expect((await run("set_call_asset_status", { asset_ids: ["600"], status: "PAUSED" })).error?.message).toContain("Nothing would change");
+    expect((await run("update_call_asset_status", { asset_ids: ["600"], status: "PAUSED" })).error?.message).toContain("Nothing would change");
   });
 
   it("drift, unconfirmed writes and server errors are never reported as success", async () => {

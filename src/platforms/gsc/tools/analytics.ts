@@ -79,9 +79,9 @@ const countryField = z.string().regex(/^[A-Za-z]{3}$/, "a 3-letter ISO 3166-1 al
 const deviceField = z.enum(DEVICES).optional().describe("Only this device.");
 const text = (what: string) => z.string().min(1).max(4096).optional().describe(what);
 
-// -------------------------------------------------------------------------------------------- get_search_performance
-export const getSearchPerformance = gscRead({
-  name: "get_search_performance",
+// -------------------------------------------------------------------------------------------- get_gsc_search_performance
+export const getGscSearchPerformance = gscRead({
+  name: "get_gsc_search_performance",
   title: "Search performance",
   description:
     "Clicks, impressions, CTR and average position from Google Search for a site, grouped by any of country, device, page, query, searchAppearance, date and hour, with filters, search type and period. Returns Google's totals for the same filters next to the rows. Pages through up to the limit and reports truncated with next_start_row. Dates are Pacific Time.",
@@ -135,9 +135,9 @@ export const getSearchPerformance = gscRead({
   },
 });
 
-// ---------------------------------------------------------------------------------------------------- get_top_queries
-export const getTopQueries = gscRead({
-  name: "get_top_queries",
+// ---------------------------------------------------------------------------------------------------- get_gsc_top_queries
+export const getGscTopQueries = gscRead({
+  name: "get_gsc_top_queries",
   title: "Top search queries",
   description:
     "The search queries that brought the most clicks from Google Search to a site in a period, with impressions, CTR and average position, plus Google's totals. Optional filters by page, country, device and query text. Discover and Google News are not offered because they report no queries. Dates are Pacific Time.",
@@ -175,9 +175,9 @@ export const getTopQueries = gscRead({
   },
 });
 
-// ------------------------------------------------------------------------------------------------------ get_top_pages
-export const getTopPages = gscRead({
-  name: "get_top_pages",
+// ------------------------------------------------------------------------------------------------------ get_gsc_top_pages
+export const getGscTopPages = gscRead({
+  name: "get_gsc_top_pages",
   title: "Top pages in search",
   description:
     "The site's pages that got the most clicks from Google (Search, image, video, news, Discover or Google News) in a period, with impressions, CTR and average position, plus Google's totals. Optional filters by page URL, country, device and query text. Dates are Pacific Time.",
@@ -212,7 +212,7 @@ export const getTopPages = gscRead({
   },
 });
 
-// ------------------------------------------------------------------------------------------------ get_search_appearance
+// ------------------------------------------------------------------------------------------------ get_gsc_search_appearance
 
 /** Search appearance API values and the names Search Console shows for them (Search Console Help, answer 17011259). */
 export const APPEARANCE_LABEL: Record<string, string> = {
@@ -250,8 +250,8 @@ export const APPEARANCE_LABEL: Record<string, string> = {
 };
 const APPEARANCE_CAP = 200;
 
-export const getSearchAppearance = gscRead({
-  name: "get_search_appearance",
+export const getGscSearchAppearance = gscRead({
+  name: "get_gsc_search_appearance",
   title: "Performance by search appearance",
   description:
     "Clicks, impressions, CTR and position per search appearance (rich result types such as product snippets, review snippets, videos) for a site and period. Optionally breaks one appearance down by query or page, using Google's documented two-step method (search appearance cannot be grouped with other dimensions). Dates are Pacific Time.",

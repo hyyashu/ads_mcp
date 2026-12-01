@@ -92,8 +92,8 @@ describe("audiences", () => {
     expect((await run("add_ad_group_audiences", { ad_group_id: "21", audiences: [{ kind: "user_list", id: "501", exclude: true }] })).error?.message).toContain("remove it first");
   });
 
-  it("replace_demandgen_audiences swaps the whole set atomically and is high impact", async () => {
-    const r = await run("replace_demandgen_audiences", { ad_group_id: "71", audiences: [{ kind: "user_list", id: "600" }] });
+  it("update_demandgen_audiences swaps the whole set atomically and is high impact", async () => {
+    const r = await run("update_demandgen_audiences", { ad_group_id: "71", audiences: [{ kind: "user_list", id: "600" }] });
     expect(r.approval?.risk).toBe("high_impact");
     const done = await approve(r.approval!.approval_id, kit.second);
     expect(done.status).toBe("executed");

@@ -33,9 +33,9 @@ const LEVEL_WORDS: Record<GeoType, string> = {
   page: "this one page",
 };
 
-// ------------------------------------------------------------------------------------- list_bing_country_targeting
-export const listBingCountryTargeting = bingRead({
-  name: "list_bing_country_targeting",
+// ------------------------------------------------------------------------------------- list_bing_country_targets
+export const listBingCountryTargets = bingRead({
+  name: "list_bing_country_targets",
   title: "List Bing country targeting",
   description:
     "Lists the country/region targeting (geo-targeting) entries of a Bing Webmaster site: which domain, subdomain, directory or page is marked as meant for an audience in which country (two-letter ISO code). Bing uses each entry as a strong hint, together with its other signals.",
@@ -88,7 +88,7 @@ export const addBingCountryTargeting = bingWrite({
     const bing = ctx.services.bing;
     await addCountrySetting(bing, { url: a.url, type: a.level, countryCode: a.country_code });
     const got = (await readBack(() => getCountrySettings(bing))).find((s) => s.url === a.url && s.type === a.level && sameCode(s.countryCode, a.country_code));
-    if (!got) throw new ToolError("unknown_outcome", "Bing accepted the request but the entry is not in the country/region settings. Check list_bing_country_targeting before trying again.");
+    if (!got) throw new ToolError("unknown_outcome", "Bing accepted the request but the entry is not in the country/region settings. Check list_bing_country_targets before trying again.");
     return { site_url: bing.siteUrl, setting: settingOut(got) };
   },
   verify: async (a, ctx) =>
@@ -103,10 +103,10 @@ export const removeBingCountryTargeting = bingWrite({
   title: "Remove Bing country targeting",
   risk: "destructive",
   description:
-    "After approval by a person, removes one country/region targeting entry of a Bing Webmaster site, so Bing no longer has this hint about the intended country of that domain, subdomain, directory or page. The URL must match an entry of list_bing_country_targeting exactly; give level and country_code too when the URL has several entries. The stored entry is sent back to Bing unchanged.",
+    "After approval by a person, removes one country/region targeting entry of a Bing Webmaster site, so Bing no longer has this hint about the intended country of that domain, subdomain, directory or page. The URL must match an entry of list_bing_country_targets exactly; give level and country_code too when the URL has several entries. The stored entry is sent back to Bing unchanged.",
   input: z.object({
     account_id: accountId,
-    url: httpUrl.describe("The targeted URL exactly as list_bing_country_targeting shows it."),
+    url: httpUrl.describe("The targeted URL exactly as list_bing_country_targets shows it."),
     level: z.enum(LEVELS).optional().describe("Only needed when the URL has several entries."),
     country_code: countryCode.optional().describe("Only needed when the URL has several entries."),
   }),
@@ -114,7 +114,7 @@ export const removeBingCountryTargeting = bingWrite({
   plan: async (a, ctx) => {
     const bing = ctx.services.bing;
     const hits = (await getCountrySettings(bing)).filter((s) => s.url === a.url && (a.level === undefined || s.type === a.level) && (a.country_code === undefined || sameCode(s.countryCode, a.country_code)));
-    if (!hits.length) throw new ToolError("not_found", `${a.url} has no matching country/region targeting entry on ${bing.siteUrl}. Use list_bing_country_targeting for the exact entries.`, { definite: true });
+    if (!hits.length) throw new ToolError("not_found", `${a.url} has no matching country/region targeting entry on ${bing.siteUrl}. Use list_bing_country_targets for the exact entries.`, { definite: true });
     if (hits.length > 1) throw new ToolError("invalid_argument", `${a.url} has ${hits.length} country/region entries; say which one with level and country_code.`, { definite: true });
     const s = hits[0]!;
     const changes: Change[] = [{ resource: "bing_country_targeting", id: `${levelOut(s)}:${s.url}`, name: null, field: "country", before: s.countryCode, after: null, unit: "text", effect: "remove" }];
@@ -128,7 +128,7 @@ export const removeBingCountryTargeting = bingWrite({
     const bing = ctx.services.bing;
     const stored = (run.snapshot as { stored: Row }).stored;
     await removeCountrySetting(bing, stored);
-    if ((await readBack(() => getCountrySettings(bing))).some((s) => sameRow(s, stored))) throw new ToolError("unknown_outcome", "Bing accepted the request but the entry is still listed. Check list_bing_country_targeting before trying again.");
+    if ((await readBack(() => getCountrySettings(bing))).some((s) => sameRow(s, stored))) throw new ToolError("unknown_outcome", "Bing accepted the request but the entry is still listed. Check list_bing_country_targets before trying again.");
     return { site_url: bing.siteUrl, url: stored.Url as string, removed: true as const };
   },
   verify: async (_a, ctx, run) => {
@@ -138,4 +138,4 @@ export const removeBingCountryTargeting = bingWrite({
   },
 });
 
-export const geoTools: AnyTool[] = [listBingCountryTargeting, addBingCountryTargeting, removeBingCountryTargeting];
+export const geoTools: AnyTool[] = [listBingCountryTargets, addBingCountryTargeting, removeBingCountryTargeting];

@@ -130,16 +130,16 @@ describe("performance and shopping reads", () => {
     expect(pg.nodes[2]).toMatchObject({ negative: true, parent_criterion_id: "1" });
   });
 
-  it("discover_existing_assets lists reusable assets with type-specific content", async () => {
+  it("list_existing_assets lists reusable assets with type-specific content", async () => {
     g.search.asset = [
       { asset: { id: "301", name: "Logo", type: "IMAGE", imageAsset: { mimeType: "IMAGE_PNG", fullSize: { url: "https://tpc.googlesyndication.com/x.png", widthPixels: 1200, heightPixels: 1200 } } } },
       { asset: { id: "302", type: "YOUTUBE_VIDEO", youtubeVideoAsset: { youtubeVideoId: "abc123" } } },
       { asset: { id: "303", type: "TEXT", textAsset: { text: "Fast delivery" } } },
     ];
-    const d = await data("discover_existing_assets", { limit: 2 });
+    const d = await data("list_existing_assets", { limit: 2 });
     expect(d.assets[0]).toMatchObject({ asset_id: "301", image: { width: 1200, height: 1200, mime_type: "IMAGE_PNG" } });
     expect(d.assets[1]).toMatchObject({ youtube_video_id: "abc123", image: null });
     expect(d.truncated).toBe(true);
-    expect((await run("discover_existing_assets", { name_contains: "x' OR '1'='1" })).error?.code).toBe("invalid_argument");
+    expect((await run("list_existing_assets", { name_contains: "x' OR '1'='1" })).error?.code).toBe("invalid_argument");
   });
 });

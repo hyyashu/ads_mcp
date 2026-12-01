@@ -71,7 +71,7 @@ export const httpsLink = z
 export const urlTags = z.string().max(1024).regex(/^[A-Za-z0-9_.~%-]+=[^&\s]*(&[A-Za-z0-9_.~%-]+=[^&\s]*)*$/, "key=value pairs joined with &").optional().describe("Query parameters added to clicked URLs, e.g. utm_source=meta&utm_medium=paid.");
 export const isoTime = z.string().refine((v) => epoch(v) !== null && /T\d{2}:\d{2}/.test(v), "an ISO 8601 date-time with a time zone");
 const id = z.string().regex(/^\d{1,25}$/, "numeric id");
-export const imageHash = z.string().regex(/^[A-Za-z0-9]{8,64}$/, "an image hash from discover_meta_assets");
+export const imageHash = z.string().regex(/^[A-Za-z0-9]{8,64}$/, "an image hash from list_meta_assets");
 
 export const targetingInput = z.object({
   countries: z.array(z.string().regex(/^[A-Z]{2}$/, "ISO country code")).min(1).max(25),
@@ -206,12 +206,12 @@ export async function checkAssets(m: MetaAdsClient, hashes: string[], videos: st
   if (hashes.length) {
     const lib = new Set((await m.list(`${m.adAccountId}/adimages`, { fields: "hash,status" }, EDGE_CAP)).filter((r) => s(r, "status") !== "DELETED").map((r) => String(r.hash)));
     const missing = [...new Set(hashes)].filter((h) => !lib.has(h));
-    if (missing.length) throw new ToolError("not_found", `Image hash ${missing.join(", ")} is not in this ad account's image library. Use discover_meta_assets; uploads are not supported here.`);
+    if (missing.length) throw new ToolError("not_found", `Image hash ${missing.join(", ")} is not in this ad account's image library. Use list_meta_assets; uploads are not supported here.`);
   }
   if (videos.length) {
     const lib = new Set((await m.list(`${m.adAccountId}/advideos`, { fields: "id" }, EDGE_CAP)).map((r) => String(r.id)));
     const missing = [...new Set(videos)].filter((v) => !lib.has(v));
-    if (missing.length) throw new ToolError("not_found", `Video ${missing.join(", ")} is not in this ad account's video library. Use discover_meta_assets; uploads are not supported here.`);
+    if (missing.length) throw new ToolError("not_found", `Video ${missing.join(", ")} is not in this ad account's video library. Use list_meta_assets; uploads are not supported here.`);
   }
 }
 

@@ -160,7 +160,7 @@ export const removeBingSite = bingWrite({
   title: "Remove a Bing Webmaster site",
   risk: "destructive",
   description:
-    "Removes the site named by account_id from the connected Bing user's Bing Webmaster Tools sites, after approval by a person. confirm_site_url must repeat the site exactly as Bing shows it. Bing's API reference does not say what this does to the site's other users, its verification or its data. It is not a request to remove pages from Bing search (that is block_bing_url).",
+    "Removes the site named by account_id from the connected Bing user's Bing Webmaster Tools sites, after approval by a person. confirm_site_url must repeat the site exactly as Bing shows it. Bing's API reference does not say what this does to the site's other users, its verification or its data. It is not a request to remove pages from Bing search (that is add_bing_url_block).",
   input: z.object({ account_id: accountId, confirm_site_url: z.string().min(1).max(2048).describe("The site's URL exactly as Bing Webmaster Tools shows it (e.g. https://www.example.com/), to confirm.") }),
   output: z.object({ site_url: z.string(), removed: z.literal(true), note: z.string() }),
   plan: async (a, ctx) => {

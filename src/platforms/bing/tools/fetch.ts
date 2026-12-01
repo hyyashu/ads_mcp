@@ -29,9 +29,9 @@ export function latestFetch(list: FetchedUrl[], url: string): FetchedUrl | null 
   return hits[0] ?? null;
 }
 
-// ----------------------------------------------------------------------------------------- fetch_url_as_bingbot
-export const fetchUrlAsBingbot = bingWrite({
-  name: "fetch_url_as_bingbot",
+// ----------------------------------------------------------------------------------------- submit_bing_url_fetch
+export const submitBingUrlFetch = bingWrite({
+  name: "submit_bing_url_fetch",
   title: "Fetch a URL as Bingbot",
   risk: "write",
   description:
@@ -122,7 +122,7 @@ export const getBingFetchedUrl = bingRead({
     const bing = ctx.services.bing;
     requireWithinSite(bing.siteUrl, a.url);
     const d = await getFetchedUrlDetails(bing, a.url);
-    if (!d) throw new ToolError("not_found", `Bing has no Fetch as Bingbot result for ${a.url}. Request one with fetch_url_as_bingbot, then check list_bing_fetched_urls.`);
+    if (!d) throw new ToolError("not_found", `Bing has no Fetch as Bingbot result for ${a.url}. Request one with submit_bing_url_fetch, then check list_bing_fetched_urls.`);
     const h = cap(d.headers, MAX_HEADER_CHARS);
     const doc = cap(d.document, a.max_document_chars);
     return {
@@ -145,4 +145,4 @@ export const getBingFetchedUrl = bingRead({
   },
 });
 
-export const fetchTools: AnyTool[] = [fetchUrlAsBingbot, listBingFetchedUrls, getBingFetchedUrl] as AnyTool[];
+export const fetchTools: AnyTool[] = [submitBingUrlFetch, listBingFetchedUrls, getBingFetchedUrl] as AnyTool[];

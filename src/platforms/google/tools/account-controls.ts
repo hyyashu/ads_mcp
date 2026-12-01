@@ -10,7 +10,7 @@ import { entityLabelTools } from "./account-controls-labels";
 import { rn, stateWrite } from "./write-kit";
 
 /**
- * Google Ads tools: get_account_exclusions, add_account_exclusions, remove_account_exclusions, update_tracking_settings, set_auto_tagging, set_location_bid_modifiers, get_entity_labels, add_entity_labels, remove_entity_labels.
+ * Google Ads tools: get_account_exclusions, add_account_exclusions, remove_account_exclusions, update_tracking_settings, update_auto_tagging, update_location_bid_modifiers, get_entity_labels, add_entity_labels, remove_entity_labels.
  * Approved by the owner on 2026-11-11 (inventory/tool-registry.json); API surfaces in inventory/mapping.ts.
  * The entity label tools live in account-controls-labels.ts.
  */
@@ -377,8 +377,8 @@ export const updateTrackingSettings = stateWrite({
 // Customer.auto_tagging_enabled is "only mutable in an update operation". It is sent as a customer_operation inside
 // GoogleAdsService.Mutate (documented on MutateOperation); CustomerService.MutateCustomer (POST customers/{id}:mutate) takes
 // the same CustomerOperation.
-export const setAutoTagging = stateWrite({
-  name: "set_auto_tagging",
+export const updateAutoTagging = stateWrite({
+  name: "update_auto_tagging",
   title: "Turn auto-tagging on or off",
   // High impact as planned (inventory/mapping.ts); the change set's effects also set each approval's risk (see build).
   risk: "high_impact",
@@ -413,8 +413,8 @@ export const setAutoTagging = stateWrite({
 // (docs/campaigns/bidding/manage-bid-modifiers) lists device, location and ad_schedule as the campaign criteria that take a
 // bid modifier, so proximity (radius) targets are refused here.
 const SAME = (x: number | null, y: number | null) => (x === null || y === null ? x === y : Math.abs(x - y) < 1e-6);
-export const setLocationBidModifiers = stateWrite({
-  name: "set_location_bid_modifiers",
+export const updateLocationBidModifiers = stateWrite({
+  name: "update_location_bid_modifiers",
   title: "Set location bid adjustments",
   // High impact as planned (inventory/mapping.ts); the change set's effects also set each approval's risk (see build).
   risk: "high_impact",
@@ -471,4 +471,4 @@ export const setLocationBidModifiers = stateWrite({
   result: (a, after) => ({ campaign_id: a.campaign_id, modifiers: after.criteria.map((x) => ({ criterion_id: x.criterion_id, location: x.location, bid_modifier: x.bid_modifier })) }),
 });
 
-export const accountControlTools: AnyTool[] = [getAccountExclusions, addAccountExclusions, removeAccountExclusions, updateTrackingSettings, setAutoTagging, setLocationBidModifiers, ...entityLabelTools] as AnyTool[];
+export const accountControlTools: AnyTool[] = [getAccountExclusions, addAccountExclusions, removeAccountExclusions, updateTrackingSettings, updateAutoTagging, updateLocationBidModifiers, ...entityLabelTools] as AnyTool[];

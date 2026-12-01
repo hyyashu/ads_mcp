@@ -32,7 +32,7 @@ const verify = (tool: string, args: Record<string, unknown>, snapshot: unknown) 
 const err = (done: { result: unknown }) => (done.result as { error: { code: string; message: string } }).error;
 
 describe("country targeting tool registry", () => {
-  const TIERS: Record<string, string> = { list_bing_country_targeting: "read", add_bing_country_targeting: "high_impact", remove_bing_country_targeting: "destructive" };
+  const TIERS: Record<string, string> = { list_bing_country_targets: "read", add_bing_country_targeting: "high_impact", remove_bing_country_targeting: "destructive" };
   it("declares the inventory's risk for every tool and registers through the real registry", () => {
     const inv = loadInventory();
     expect(geoTools.map((t) => t.name).sort()).toEqual(Object.keys(TIERS).sort());
@@ -45,10 +45,10 @@ describe("country targeting tool registry", () => {
   });
 });
 
-describe("list_bing_country_targeting", () => {
+describe("list_bing_country_targets", () => {
   it("lists entries with documented level names, sorted by URL", async () => {
     st.geo.push(geoRow("https://nl.example.com/", 3, "NL"), geoRow(`${SITE}odd`, 9, "IT"));
-    const r = await kit.run("list_bing_country_targeting");
+    const r = await kit.run("list_bing_country_targets");
     const d = r.data as any;
     expect(d.settings).toEqual([
       { url: "https://nl.example.com/", level: "subdomain", country_code: "NL", added_at: "2026-09-01T07:00:00.000Z" },
@@ -57,9 +57,9 @@ describe("list_bing_country_targeting", () => {
       { url: `${SITE}odd`, level: "unknown (9)", country_code: "IT", added_at: "2026-09-01T07:00:00.000Z" },
     ]);
     expect(d).toMatchObject({ returned: 4, total: 4, truncated: false });
-    expect((await kit.run("list_bing_country_targeting", { limit: 1 })).data).toMatchObject({ returned: 1, total: 4, truncated: true });
+    expect((await kit.run("list_bing_country_targets", { limit: 1 })).data).toMatchObject({ returned: 1, total: 4, truncated: true });
     fake.handlers.GetCountryRegionSettings = () => bingErr(BING_ERROR.InvalidApiKey, "InvalidApiKey");
-    expect((await kit.run("list_bing_country_targeting")).error?.code).toBe("auth_expired");
+    expect((await kit.run("list_bing_country_targets")).error?.code).toBe("auth_expired");
   });
 });
 

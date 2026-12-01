@@ -20,7 +20,7 @@ if (rec.errors.length) throw new Error(`Reconciliation failed:\n${rec.errors.joi
 const rows = inv.map((t) => {
   const m = mapTool(t);
   const r = rec.rows.find((x) => x.name === t.name)!;
-  return { tool: t.name, platform: t.platform, action: t.action_type, ...m, status: r.status, verification: !registry.has(t.name) ? "n/a" : liveVerified.has(t.name) ? "live" : t.platform === "google_ads" ? "schema-checked (v26), not live" : "docs-checked, not live",tests: registry.has(t.name) ? "see src/tests" : "none", inputSchema: registry.has(t.name) ? "defined" : "needs_api_mapping" };
+  return { tool: t.name, platform: t.platform, action: t.action_type, ...m, status: r.status, verification: !registry.has(t.name) ? "n/a" : liveVerified.has(t.name) ? "live" : t.platform === "google_ads" ? "schema-checked (v26), not live" : "docs-checked, not live", tests: registry.has(t.name) ? "see src/tests" : "none", inputSchema: registry.has(t.name) ? "defined" : limitations[t.name] ? "external_limitation" : "needs_api_mapping" };
 });
 
 const count = <K extends string>(items: { [k in K]: string }[], k: K) => items.reduce<Record<string, number>>((a, x) => ((a[x[k]] = (a[x[k]] ?? 0) + 1), a), {});

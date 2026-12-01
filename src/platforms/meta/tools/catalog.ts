@@ -395,12 +395,12 @@ export const getMetaProductPerformance = metaRead({
   },
 });
 
-// detect_meta_catalog_waste ---------------------------------------------------------------------------------------
+// analyze_meta_catalog_waste ---------------------------------------------------------------------------------------
 /** Products of a catalog matching an error_type or a filter rule, capped. */
 const productsWhere = (m: MetaAdsClient, catalogId: string, where: Record<string, string>) => m.list(`${catalogId}/products`, { fields: "id,retailer_id,name,availability", ...where }, EDGE_CAP, { partial: true });
 
-export const detectMetaCatalogWaste = metaRead({
-  name: "detect_meta_catalog_waste",
+export const analyzeMetaCatalogWaste = metaRead({
+  name: "analyze_meta_catalog_waste",
   title: "Detect Meta catalog waste",
   description: `Finds spend in one catalog's ads that fixed rules call waste: (1) catalog ad sets with spend >= min_spend and 0 conversions; (2) products with spend in the period that Meta marks not approved for ads (error_type PRODUCT_NOT_APPROVED) or whose availability is "out of stock". Product spend comes from the product_id breakdown, matched to the item's id or retailer id; product values that match neither are counted as unmatched. ${PRODUCT_NOTE} ${COMMON}`,
   permissions: CATALOG_PERMS,
@@ -467,7 +467,7 @@ export const detectMetaCatalogWaste = metaRead({
   },
 });
 
-// diagnose_meta_catalog_funnel ------------------------------------------------------------------------------------
+// analyze_meta_catalog_funnel ------------------------------------------------------------------------------------
 /** Meta Pixel standard-event action types (listed in the Ad Rules evaluation spec), in funnel order. */
 export const FUNNEL = [
   { step: "view_content", action_type: "offsite_conversion.fb_pixel_view_content" },
@@ -476,8 +476,8 @@ export const FUNNEL = [
   { step: "purchase", action_type: "offsite_conversion.fb_pixel_purchase" },
 ] as const;
 
-export const diagnoseMetaCatalogFunnel = metaRead({
-  name: "diagnose_meta_catalog_funnel",
+export const analyzeMetaCatalogFunnel = metaRead({
+  name: "analyze_meta_catalog_funnel",
   title: "Diagnose Meta catalog funnel",
   description:
     "Website funnel attributed to ads: counts of the Meta Pixel action types offsite_conversion.fb_pixel_view_content, fb_pixel_add_to_cart, fb_pixel_initiate_checkout and fb_pixel_purchase, and the rate and drop-off between each step (rate = next step / step; null when the step is 0). For one catalog's ad sets when catalog_id is given, else the whole ad account. The weakest step is the transition with the lowest rate. A rate above 1 means the steps were not tracked consistently (for example a missing event on some pages) and is flagged. Counts are ad-attributed events with the unified attribution setting, not all site traffic; app events and on-Meta checkouts are not included. Fetched live from the Marketing API Insights.",
@@ -529,7 +529,7 @@ export const diagnoseMetaCatalogFunnel = metaRead({
   },
 });
 
-// validate_catalog_readiness --------------------------------------------------------------------------------------
+// validate_meta_catalog_readiness --------------------------------------------------------------------------------------
 type Status = "pass" | "fail" | "unknown";
 const check = z.object({ check: z.string(), status: z.enum(["pass", "fail", "unknown"]), detail: z.string(), source: z.string() });
 const SRC_PRODUCTS = "Marketing API v27 reference, Product Catalog Products edge: error_type filter and summary total_count";
@@ -546,8 +546,8 @@ async function issueCount(m: MetaAdsClient, catalogId: string, errorType: string
   }
 }
 
-export const validateCatalogReadiness = metaRead({
-  name: "validate_catalog_readiness",
+export const validateMetaCatalogReadiness = metaRead({
+  name: "validate_meta_catalog_readiness",
   title: "Validate Meta catalog readiness",
   description:
     "Checks whether one product catalog (checked to be available to this ad account) is ready for catalog ads, using documented signals only. Each check is pass, fail or unknown (Meta returned no figure) with its doc source: the catalog has items (product_count); no items Meta marks not approved for ads (error_type PRODUCT_NOT_APPROVED); a pixel or app is connected as an event source (external_event_sources); and no items missing a title, price, image URL, availability or product URL (the EMPTY_* error types). ready is true only when every check passes. Fetched live from the Marketing API.",
@@ -593,7 +593,7 @@ export const catalogTools = [
   getMetaProductPerformance,
   analyzeMetaCatalogPerformance,
   compareMetaCatalogProductSets,
-  detectMetaCatalogWaste,
-  diagnoseMetaCatalogFunnel,
-  validateCatalogReadiness,
+  analyzeMetaCatalogWaste,
+  analyzeMetaCatalogFunnel,
+  validateMetaCatalogReadiness,
 ];

@@ -114,8 +114,8 @@ describe("remove_gsc_site", () => {
 
 describe("Search Console tool registry", () => {
   const TIERS: Record<string, string> = {
-    list_gsc_sites: "read", get_search_performance: "read", get_top_queries: "read", get_top_pages: "read", compare_search_periods: "read", get_search_appearance: "read", inspect_url: "read", list_sitemaps: "read",
-    submit_sitemap: "write", add_gsc_site: "write", delete_sitemap: "destructive", remove_gsc_site: "destructive",
+    list_gsc_sites: "read", get_gsc_search_performance: "read", get_gsc_top_queries: "read", get_gsc_top_pages: "read", compare_gsc_search_periods: "read", get_gsc_search_appearance: "read", inspect_gsc_url: "read", list_gsc_sitemaps: "read",
+    submit_gsc_sitemap: "write", add_gsc_site: "write", remove_gsc_sitemap: "destructive", remove_gsc_site: "destructive",
   };
   it("registers all 12 tools with the design's risk tiers, matching the inventory plan, and they reconcile as implemented", () => {
     expect(gscTools.map((t) => t.name).sort()).toEqual(Object.keys(TIERS).sort());

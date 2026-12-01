@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { ToolError } from "../../../mcp/errors";
+import { ymdSchema } from "../../core/report-math";
 import type { Row } from "../client";
-import { Gaql, fromMicros, isRealDate, lit, num, pick } from "../gaql";
-import { Money, accountId, campaignIds, dateClause, googleRead, idSchema, ratio, round, str } from "./common";
+import { Gaql, fromMicros, lit, num, pick } from "../gaql";
+import { Money, accountId, campaignIds, dateClause, googleRead, idSchema, optMoney, optNum, ratio, round, str } from "./common";
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, "not a real date");
-const n = (r: Row, f: string): number | null => (pick(r, f) === undefined || pick(r, f) === null ? null : num(pick(r, f)));
-const money = (r: Row, f: string): number | null => (pick(r, f) === undefined ? null : fromMicros(pick(r, f)));
+const day = ymdSchema();
+const n = optNum;
+const money = optMoney;
 
 // ------------------------------------------------------------------------------------------------- research_keywords
 /**

@@ -4,7 +4,7 @@ import type { Change, Effect } from "../../../policy/change-set";
 import type { GoogleAdsClient, Row } from "../client";
 import { Gaql, fromMicros, lit, num, pick } from "../gaql";
 import { tailId } from "./campaign-reads";
-import { accountId, googleRead, idSchema, str, toMicros } from "./common";
+import { accountId, googleRead, idSchema, optNum, str, toMicros } from "./common";
 import { rn, stateWrite } from "./write-kit";
 
 /**
@@ -359,7 +359,6 @@ async function readCampaigns(ads: GoogleAdsClient, ids: string[]): Promise<Camp[
       .orderBy("campaign.id"),
     { maxRows: ids.length + 1 },
   );
-  const n = (r: Row, f: string) => (pick(r, f) === undefined ? null : num(pick(r, f)));
   return rows.map((r) => ({
     id: String(pick(r, "campaign.id") ?? ""),
     name: str(r, "campaign.name"),
@@ -368,9 +367,9 @@ async function readCampaigns(ads: GoogleAdsClient, ids: string[]): Promise<Camp[
     portfolio: str(r, "campaign.bidding_strategy"),
     type: str(r, "campaign.bidding_strategy_type"),
     budget_id: tailId(pick(r, "campaign.campaign_budget")),
-    target_cpa_micros: n(r, "campaign.maximize_conversions.target_cpa_micros"),
-    target_roas: n(r, "campaign.maximize_conversion_value.target_roas"),
-    max_cpc_micros: n(r, "campaign.target_spend.cpc_bid_ceiling_micros"),
+    target_cpa_micros: optNum(r, "campaign.maximize_conversions.target_cpa_micros"),
+    target_roas: optNum(r, "campaign.maximize_conversion_value.target_roas"),
+    max_cpc_micros: optNum(r, "campaign.target_spend.cpc_bid_ceiling_micros"),
   }));
 }
 

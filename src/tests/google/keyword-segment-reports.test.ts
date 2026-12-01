@@ -131,12 +131,12 @@ describe("negative keyword list maintenance", () => {
   });
 
   it("detaches a list from one campaign only", async () => {
-    const r = await kit.run("detach_negative_keyword_list_from_campaign", { campaign_id: "12", shared_set_id: "70" });
+    const r = await kit.run("unlink_negative_keyword_list", { campaign_id: "12", shared_set_id: "70" });
     const done = await kit.approveAs(r.approval!.approval_id, kit.second);
     expect(done.status).toBe("executed");
     expect(mutates[0]).toEqual([{ campaignSharedSetOperation: { remove: `${C}/campaignSharedSets/12~70` } }]);
     expect(links.filter((l) => !l.removed).map((l) => l.campaign)).toEqual(["11"]);
-    expect((await kit.run("detach_negative_keyword_list_from_campaign", { campaign_id: "12", shared_set_id: "70" })).error?.message).toContain("not attached");
+    expect((await kit.run("unlink_negative_keyword_list", { campaign_id: "12", shared_set_id: "70" })).error?.message).toContain("not attached");
   });
 });
 

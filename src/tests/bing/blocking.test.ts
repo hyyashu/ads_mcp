@@ -33,8 +33,8 @@ const err = (done: { result: unknown }) => (done.result as { error: { code: stri
 describe("blocking tool registry", () => {
   const TIERS: Record<string, string> = {
     list_bing_blocked_urls: "read",
-    block_bing_url: "destructive",
-    unblock_bing_url: "destructive",
+    add_bing_url_block: "destructive",
+    remove_bing_url_block: "destructive",
     list_bing_preview_blocks: "read",
     remove_bing_preview_block: "destructive",
     list_bing_sitelink_blocks: "read",
@@ -81,10 +81,10 @@ describe("list_bing_blocked_urls", () => {
   });
 });
 
-describe("block_bing_url", () => {
+describe("add_bing_url_block", () => {
   it("is destructive: the request is queued with a plain summary and nothing is sent", async () => {
     const u = fresh();
-    const r = await kit.run("block_bing_url", { url: u, entity_type: "page", block: "url_and_cache" });
+    const r = await kit.run("add_bing_url_block", { url: u, entity_type: "page", block: "url_and_cache" });
     expect(r.approval).toMatchObject({ status: "pending_approval", risk: "destructive" });
     expect(r.approval!.summary).toContain(`the page ${u} will disappear from Bing search results (with the cached copy) for 90 days`);
     expect(r.approval!.summary).toContain("lapses after 90 days unless someone extends it");
@@ -95,7 +95,7 @@ describe("block_bing_url", () => {
 
   it("after approval sends one AddBlockedUrl shaped like the documented sample and reads it back", async () => {
     const u = fresh();
-    const r = await kit.run("block_bing_url", { url: u, entity_type: "page", block: "url_and_cache" });
+    const r = await kit.run("add_bing_url_block", { url: u, entity_type: "page", block: "url_and_cache" });
     expect(fake.mutations).toHaveLength(0);
     const done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("executed");
@@ -107,22 +107,22 @@ describe("block_bing_url", () => {
 
   it("a cache-only directory block sends Directory/CacheOnly; the site root is called out as the whole site", async () => {
     const dir = `${fresh("dir")}/`;
-    const r = await kit.run("block_bing_url", { url: dir, entity_type: "directory", block: "cache_only" });
+    const r = await kit.run("add_bing_url_block", { url: dir, entity_type: "directory", block: "cache_only" });
     expect(r.approval!.summary).toContain(`the cached copy of the directory ${dir} and every page in it will no longer be shown by Bing for 90 days; the URL itself stays in results`);
     await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(fake.mutations[0]!.body!.blockedUrl).toMatchObject({ EntityType: 1, RequestType: 0, Url: dir });
     st.blocked = [];
-    const root = await kit.run("block_bing_url", { url: SITE, entity_type: "directory", block: "url_and_cache" });
+    const root = await kit.run("add_bing_url_block", { url: SITE, entity_type: "directory", block: "url_and_cache" });
     expect(root.approval!.summary).toContain("the WHOLE SITE disappears from Bing results");
   });
 
   it("mentions a blocked directory that already covers the page", async () => {
-    const r = await kit.run("block_bing_url", { url: `${SITE}private/${++n}`, entity_type: "page", block: "url_and_cache" });
+    const r = await kit.run("add_bing_url_block", { url: `${SITE}private/${++n}`, entity_type: "page", block: "url_and_cache" });
     expect(r.approval!.summary).toContain(`Already covered by blocked directory ${SITE}private/.`);
   });
 
   it("refuses URLs outside the site, malformed directories, duplicates and bad input before queueing", async () => {
-    const bad = async (args: Record<string, unknown>) => (await kit.run("block_bing_url", { entity_type: "page", block: "url_and_cache", ...args })).error;
+    const bad = async (args: Record<string, unknown>) => (await kit.run("add_bing_url_block", { entity_type: "page", block: "url_and_cache", ...args })).error;
     expect(await bad({ url: "https://other.example.org/x" })).toMatchObject({ code: "invalid_argument" });
     expect((await bad({ url: `${SITE}dir`, entity_type: "directory" }))?.message).toContain("must end with '/'");
     const dup = await bad({ url: `${SITE}old-page` });
@@ -134,19 +134,19 @@ describe("block_bing_url", () => {
   });
 
   it("a read-only connection cannot request it", async () => {
-    const r = await kit.run("block_bing_url", { account_id: kit.readOnlyId, url: `${RO_SITE}x`, entity_type: "page", block: "url_and_cache" });
+    const r = await kit.run("add_bing_url_block", { account_id: kit.readOnlyId, url: `${RO_SITE}x`, entity_type: "page", block: "url_and_cache" });
     expect(r.error?.code).toBe("permission_denied");
     expect(fake.calls).toHaveLength(0);
   });
 
   it("a block made elsewhere between request and approval is drift: nothing is sent", async () => {
     const u = fresh();
-    const r = await kit.run("block_bing_url", { url: u, entity_type: "page", block: "url_and_cache" });
+    const r = await kit.run("add_bing_url_block", { url: u, entity_type: "page", block: "url_and_cache" });
     st.blocked.push(blockedRow(u));
     const done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("failed");
     expect(err(done).code).toBe("invalid_argument");
-    const r2 = await kit.run("block_bing_url", { url: `${SITE}private/q${++n}`, entity_type: "page", block: "url_and_cache" });
+    const r2 = await kit.run("add_bing_url_block", { url: `${SITE}private/q${++n}`, entity_type: "page", block: "url_and_cache" });
     st.blocked = st.blocked.filter((b) => b.Url !== `${SITE}private/`); // the covering directory disappears
     const done2 = await kit.approveAs(r2.approval!.approval_id, kit.owner);
     expect(done2.status).toBe("failed");
@@ -155,27 +155,27 @@ describe("block_bing_url", () => {
   });
 
   it("no read-back is an unknown outcome; a server error is sent once and never retried; a refusal fails", async () => {
-    let r = await kit.run("block_bing_url", { url: fresh(), entity_type: "page", block: "url_and_cache" });
+    let r = await kit.run("add_bing_url_block", { url: fresh(), entity_type: "page", block: "url_and_cache" });
     st.ignoreWrites = true;
     let done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("unknown_outcome");
     expect(err(done).message).toContain("does not appear");
     st.ignoreWrites = false;
 
-    r = await kit.run("block_bing_url", { url: fresh(), entity_type: "page", block: "url_and_cache" });
+    r = await kit.run("add_bing_url_block", { url: fresh(), entity_type: "page", block: "url_and_cache" });
     fake.handlers.AddBlockedUrl = () => bingErr(BING_ERROR.InternalError, "InternalError", 500);
     done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("unknown_outcome");
     expect(fake.of("AddBlockedUrl")).toHaveLength(2); // one per approval above, none retried
 
-    r = await kit.run("block_bing_url", { url: fresh(), entity_type: "page", block: "url_and_cache" });
+    r = await kit.run("add_bing_url_block", { url: fresh(), entity_type: "page", block: "url_and_cache" });
     fake.handlers.AddBlockedUrl = () => bingErr(BING_ERROR.NotAllowed, "NotAllowed");
     done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("failed");
     expect(err(done).code).toBe("platform_permission_denied");
 
     st.install(fake);
-    r = await kit.run("block_bing_url", { url: fresh(), entity_type: "page", block: "url_and_cache" });
+    r = await kit.run("add_bing_url_block", { url: fresh(), entity_type: "page", block: "url_and_cache" });
     const sent = fake.mutations.length;
     fake.fail = (c) => (c.method === "GetBlockedUrls" && fake.mutations.length > sent ? bingErr(BING_ERROR.ThrottleUser, "ThrottleUser") : undefined);
     done = await kit.approveAs(r.approval!.approval_id, kit.owner);
@@ -186,18 +186,18 @@ describe("block_bing_url", () => {
   it("verify: applied when the block is listed, not_applied otherwise", async () => {
     const u = fresh();
     const args = { url: u, entity_type: "page", block: "cache_only" };
-    expect(await verify("block_bing_url", args, {})).toEqual({ outcome: "not_applied" });
+    expect(await verify("add_bing_url_block", args, {})).toEqual({ outcome: "not_applied" });
     st.blocked.push(blockedRow(u, { request: 0 }));
-    expect(await verify("block_bing_url", args, {})).toEqual({ outcome: "applied" });
-    expect(await verify("block_bing_url", { ...args, block: "url_and_cache" }, {})).toEqual({ outcome: "not_applied" });
+    expect(await verify("add_bing_url_block", args, {})).toEqual({ outcome: "applied" });
+    expect(await verify("add_bing_url_block", { ...args, block: "url_and_cache" }, {})).toEqual({ outcome: "not_applied" });
   });
 });
 
-describe("unblock_bing_url", () => {
+describe("remove_bing_url_block", () => {
   it("is destructive and sends the stored BlockedUrl back exactly as Bing listed it", async () => {
     const u = fresh();
     st.blocked.push(blockedRow(u, { days: 33 }));
-    const r = await kit.run("unblock_bing_url", { url: u });
+    const r = await kit.run("remove_bing_url_block", { url: u });
     expect(r.approval).toMatchObject({ risk: "destructive" });
     expect(r.approval!.summary).toBe(`Lift Bing's block on ${u} (it hides the URL and its cached copy; 33 days left). Bing may show it in search results again if it is still indexed and not marked noindex; changes can take time to show.`);
     expect(r.approval!.change_set!.changes[0]).toMatchObject({ before: "page, url_and_cache", after: null, effect: "remove" });
@@ -210,13 +210,13 @@ describe("unblock_bing_url", () => {
   });
 
   it("refuses a URL that is not blocked, and asks which entry when a URL has several", async () => {
-    expect((await kit.run("unblock_bing_url", { url: fresh() })).error?.code).toBe("not_found");
+    expect((await kit.run("remove_bing_url_block", { url: fresh() })).error?.code).toBe("not_found");
     const u = fresh();
     st.blocked.push(blockedRow(u), blockedRow(u, { request: 0 }));
-    const amb = await kit.run("unblock_bing_url", { url: u });
+    const amb = await kit.run("remove_bing_url_block", { url: u });
     expect(amb.error).toMatchObject({ code: "invalid_argument" });
     expect(amb.error!.message).toContain("has 2 block entries");
-    const r = await kit.run("unblock_bing_url", { url: u, block: "cache_only" });
+    const r = await kit.run("remove_bing_url_block", { url: u, block: "cache_only" });
     await kit.approveAs(r.approval!.approval_id, kit.second);
     expect(fake.mutations[0]!.body!.blockedUrl).toMatchObject({ Url: u, RequestType: 0 });
     expect(st.blocked.filter((b) => b.Url === u)).toEqual([blockedRow(u)]);
@@ -225,14 +225,14 @@ describe("unblock_bing_url", () => {
   it("already lifted at approval time fails without sending; still listed afterwards is an unknown outcome", async () => {
     let u = fresh();
     st.blocked.push(blockedRow(u));
-    let r = await kit.run("unblock_bing_url", { url: u });
+    let r = await kit.run("remove_bing_url_block", { url: u });
     st.blocked.pop();
     let done = await kit.approveAs(r.approval!.approval_id, kit.second);
     expect(err(done).code).toBe("not_found");
     expect(fake.mutations).toHaveLength(0);
     u = fresh();
     st.blocked.push(blockedRow(u));
-    r = await kit.run("unblock_bing_url", { url: u });
+    r = await kit.run("remove_bing_url_block", { url: u });
     st.ignoreWrites = true;
     done = await kit.approveAs(r.approval!.approval_id, kit.second);
     expect(done.status).toBe("unknown_outcome");
@@ -241,10 +241,10 @@ describe("unblock_bing_url", () => {
   it("verify compares with the stored entry", async () => {
     const u = fresh();
     const stored = blockedRow(u);
-    expect(await verify("unblock_bing_url", { url: u }, { stored })).toEqual({ outcome: "applied" });
+    expect(await verify("remove_bing_url_block", { url: u }, { stored })).toEqual({ outcome: "applied" });
     st.blocked.push(stored);
-    expect(await verify("unblock_bing_url", { url: u }, { stored })).toEqual({ outcome: "not_applied" });
-    expect((await verify("unblock_bing_url", { url: u }, null)).outcome).toBe("indeterminate");
+    expect(await verify("remove_bing_url_block", { url: u }, { stored })).toEqual({ outcome: "not_applied" });
+    expect((await verify("remove_bing_url_block", { url: u }, null)).outcome).toBe("indeterminate");
   });
 });
 

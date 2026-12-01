@@ -64,9 +64,9 @@ export const getBusinessProfile = googleRead({
   },
 });
 
-// ----------------------------------------------------------------------------------------------- save_business_profile
-export const saveBusinessProfile = stateWrite({
-  name: "save_business_profile",
+// ----------------------------------------------------------------------------------------------- update_business_profile
+export const updateBusinessProfile = stateWrite({
+  name: "update_business_profile",
   title: "Save business name and logo",
   risk: "write",
   description: "Sets the account-level business name (max 25 characters) and/or business logo (square 1:1, at least 128x128, from an https URL) used by Google's automated formats, replacing the current ones in one atomic request, after approval. Only the Google Ads account's own business assets are changed; nothing is stored elsewhere. Confirmed by re-reading.",
@@ -274,4 +274,4 @@ export const suggestAdContent = googleRead({
   },
 });
 
-export const businessAssetTools = [getBusinessProfile, saveBusinessProfile, inferBusinessProfile, selectGoogleCampaignType, helpUserUpload, validateAndPrepareAssets, validateVideo, suggestAdContent];
+export const businessAssetTools = [getBusinessProfile, updateBusinessProfile, inferBusinessProfile, selectGoogleCampaignType, helpUserUpload, validateAndPrepareAssets, validateVideo, suggestAdContent];

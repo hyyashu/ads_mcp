@@ -1,7 +1,7 @@
 {
   "generated_from": "inventory/tool-registry.json",
   "summary": {
-    "implemented": 381,
+    "implemented": 382,
     "external_limitation": 3,
     "pending": 0
   },
@@ -607,7 +607,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "attach_negative_keyword_list_to_campaign",
+      "tool": "link_negative_keyword_list",
       "platform": "google_ads",
       "action": "Create",
       "domain": "negative_keywords",
@@ -867,10 +867,10 @@
       "status": "external_limitation",
       "verification": "n/a",
       "tests": "none",
-      "inputSchema": "needs_api_mapping"
+      "inputSchema": "external_limitation"
     },
     {
-      "tool": "discover_existing_assets",
+      "tool": "list_existing_assets",
       "platform": "google_ads",
       "action": "Read",
       "domain": "assets_extensions",
@@ -1470,6 +1470,21 @@
       "inputSchema": "defined"
     },
     {
+      "tool": "get_tool_error_report",
+      "platform": "google_ads",
+      "action": "Read",
+      "domain": "analysis_and_helpers",
+      "api": "This server's tool_execution error records (no platform call)",
+      "risk": "read",
+      "feasibility": "internal",
+      "platformPermissions": [],
+      "accountScope": "none",
+      "status": "implemented",
+      "verification": "schema-checked (v26), not live",
+      "tests": "see src/tests",
+      "inputSchema": "defined"
+    },
+    {
       "tool": "get_usage_status",
       "platform": "google_ads",
       "action": "Read",
@@ -2017,7 +2032,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "replace_demandgen_audiences",
+      "tool": "update_demandgen_audiences",
       "platform": "google_ads",
       "action": "Update",
       "domain": "demand_gen",
@@ -2120,7 +2135,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "save_business_profile",
+      "tool": "update_business_profile",
       "platform": "google_ads",
       "action": "Update",
       "domain": "analysis_and_helpers",
@@ -2170,7 +2185,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "set_ad_group_device_bid_modifiers",
+      "tool": "update_ad_group_device_bid_modifiers",
       "platform": "google_ads",
       "action": "Update",
       "domain": "targeting_bidding_settings",
@@ -2187,7 +2202,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "set_call_asset_status",
+      "tool": "update_call_asset_status",
       "platform": "google_ads",
       "action": "Update",
       "domain": "assets_extensions",
@@ -2546,7 +2561,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "set_auto_tagging",
+      "tool": "update_auto_tagging",
       "platform": "google_ads",
       "action": "Update",
       "domain": "other",
@@ -2563,7 +2578,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "set_location_bid_modifiers",
+      "tool": "update_location_bid_modifiers",
       "platform": "google_ads",
       "action": "Update",
       "domain": "targeting_bidding_settings",
@@ -3209,7 +3224,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "set_campaign_ad_schedule",
+      "tool": "update_campaign_ad_schedule",
       "platform": "google_ads",
       "action": "Update",
       "domain": "targeting_bidding_settings",
@@ -3226,7 +3241,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "set_campaign_device_bid_modifiers",
+      "tool": "update_campaign_device_bid_modifiers",
       "platform": "google_ads",
       "action": "Update",
       "domain": "targeting_bidding_settings",
@@ -3872,7 +3887,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "detect_meta_catalog_waste",
+      "tool": "analyze_meta_catalog_waste",
       "platform": "meta_ads",
       "action": "Analyze",
       "domain": "catalogs_products",
@@ -3892,7 +3907,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "detect_meta_creative_fatigue",
+      "tool": "analyze_meta_creative_fatigue",
       "platform": "meta_ads",
       "action": "Analyze",
       "domain": "creatives",
@@ -3909,7 +3924,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "diagnose_meta_catalog_funnel",
+      "tool": "analyze_meta_catalog_funnel",
       "platform": "meta_ads",
       "action": "Analyze",
       "domain": "catalogs_products",
@@ -3929,7 +3944,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "discover_meta_assets",
+      "tool": "list_meta_assets",
       "platform": "meta_ads",
       "action": "Read",
       "domain": "analysis_and_helpers",
@@ -4645,7 +4660,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "validate_catalog_readiness",
+      "tool": "validate_meta_catalog_readiness",
       "platform": "meta_ads",
       "action": "Analyze",
       "domain": "catalogs_products",
@@ -4716,7 +4731,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "detach_negative_keyword_list_from_campaign",
+      "tool": "unlink_negative_keyword_list",
       "platform": "google_ads",
       "action": "Delete",
       "domain": "negative_keywords",
@@ -4750,7 +4765,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "get_search_performance",
+      "tool": "get_gsc_search_performance",
       "platform": "google_search_console",
       "action": "Read",
       "domain": "search_console",
@@ -4767,7 +4782,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "get_top_queries",
+      "tool": "get_gsc_top_queries",
       "platform": "google_search_console",
       "action": "Read",
       "domain": "search_console",
@@ -4784,7 +4799,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "get_top_pages",
+      "tool": "get_gsc_top_pages",
       "platform": "google_search_console",
       "action": "Read",
       "domain": "search_console",
@@ -4801,7 +4816,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "compare_search_periods",
+      "tool": "compare_gsc_search_periods",
       "platform": "google_search_console",
       "action": "Analyze",
       "domain": "search_console",
@@ -4818,7 +4833,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "get_search_appearance",
+      "tool": "get_gsc_search_appearance",
       "platform": "google_search_console",
       "action": "Read",
       "domain": "search_console",
@@ -4835,7 +4850,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "inspect_url",
+      "tool": "inspect_gsc_url",
       "platform": "google_search_console",
       "action": "Read",
       "domain": "search_console",
@@ -4853,7 +4868,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "list_sitemaps",
+      "tool": "list_gsc_sitemaps",
       "platform": "google_search_console",
       "action": "Read",
       "domain": "search_console",
@@ -4870,7 +4885,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "submit_sitemap",
+      "tool": "submit_gsc_sitemap",
       "platform": "google_search_console",
       "action": "Create",
       "domain": "search_console",
@@ -4887,7 +4902,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "delete_sitemap",
+      "tool": "remove_gsc_sitemap",
       "platform": "google_search_console",
       "action": "Delete",
       "domain": "search_console",
@@ -5041,7 +5056,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "get_traffic_by_channel",
+      "tool": "get_ga4_traffic_by_channel",
       "platform": "google_analytics",
       "action": "Read",
       "domain": "analytics",
@@ -5058,7 +5073,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "get_campaign_traffic",
+      "tool": "get_ga4_campaign_traffic",
       "platform": "google_analytics",
       "action": "Read",
       "domain": "analytics",
@@ -5075,7 +5090,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "get_landing_page_performance",
+      "tool": "get_ga4_landing_page_performance",
       "platform": "google_analytics",
       "action": "Read",
       "domain": "analytics",
@@ -5109,7 +5124,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "get_conversion_events",
+      "tool": "get_ga4_conversion_events",
       "platform": "google_analytics",
       "action": "Read",
       "domain": "analytics",
@@ -5178,7 +5193,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "create_key_event",
+      "tool": "create_ga4_key_event",
       "platform": "google_analytics",
       "action": "Create",
       "domain": "analytics",
@@ -5196,7 +5211,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "remove_key_event",
+      "tool": "remove_ga4_key_event",
       "platform": "google_analytics",
       "action": "Delete",
       "domain": "analytics",
@@ -5214,7 +5229,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "create_custom_dimension",
+      "tool": "create_ga4_custom_dimension",
       "platform": "google_analytics",
       "action": "Create",
       "domain": "analytics",
@@ -5570,7 +5585,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "get_channel_mix",
+      "tool": "analyze_channel_mix",
       "platform": "google_analytics",
       "action": "Analyze",
       "domain": "combined",
@@ -5587,7 +5602,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "check_utm_tagging",
+      "tool": "audit_utm_tagging",
       "platform": "google_analytics",
       "action": "Analyze",
       "domain": "combined",
@@ -6112,7 +6127,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "fetch_url_as_bingbot",
+      "tool": "submit_bing_url_fetch",
       "platform": "bing_webmaster",
       "action": "Create",
       "domain": "bing_webmaster",
@@ -6386,7 +6401,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "block_bing_url",
+      "tool": "add_bing_url_block",
       "platform": "bing_webmaster",
       "action": "Create",
       "domain": "bing_webmaster",
@@ -6404,7 +6419,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "unblock_bing_url",
+      "tool": "remove_bing_url_block",
       "platform": "bing_webmaster",
       "action": "Delete",
       "domain": "bing_webmaster",
@@ -6452,7 +6467,7 @@
       "status": "external_limitation",
       "verification": "n/a",
       "tests": "none",
-      "inputSchema": "needs_api_mapping"
+      "inputSchema": "external_limitation"
     },
     {
       "tool": "remove_bing_preview_block",
@@ -6503,7 +6518,7 @@
       "status": "external_limitation",
       "verification": "n/a",
       "tests": "none",
-      "inputSchema": "needs_api_mapping"
+      "inputSchema": "external_limitation"
     },
     {
       "tool": "remove_bing_sitelink_block",
@@ -6592,7 +6607,7 @@
       "inputSchema": "defined"
     },
     {
-      "tool": "list_bing_country_targeting",
+      "tool": "list_bing_country_targets",
       "platform": "bing_webmaster",
       "action": "Read",
       "domain": "bing_webmaster",

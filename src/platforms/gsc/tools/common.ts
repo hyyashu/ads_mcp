@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ToolError } from "../../../mcp/errors";
-import { isRealDate, todayIn } from "../../core/report-math";
+import { todayIn, ymdSchema } from "../../core/report-math";
 import type { GscClient, SaFilter, SaRequest, SaRow } from "../client";
 import { platformTools } from "../../core/tool-defs";
 import { GSC_FULL, GSC_READONLY } from "../../gapi/scopes";
@@ -25,7 +25,7 @@ export const gscWrite = gsc.write;
 
 /** Search Console dates are Pacific Time. */
 export const PT = "America/Los_Angeles";
-export const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD").refine(isRealDate, "not a real date");
+export const ymd = ymdSchema();
 export const SEARCH_TYPES = ["web", "image", "video", "news", "discover", "googleNews"] as const;
 export const DIMENSIONS = ["country", "device", "page", "query", "searchAppearance", "date", "hour"] as const;
 export const FILTER_DIMENSIONS = ["country", "device", "page", "query", "searchAppearance"] as const;
@@ -175,7 +175,7 @@ export function validateQuery(q: QueryShape): void {
     throw new ToolError("invalid_argument", m);
   };
   if (new Set(q.dimensions).size !== q.dimensions.length) bad("Each dimension may appear only once.");
-  if (q.dimensions.includes("searchAppearance") && q.dimensions.length > 1) bad("searchAppearance cannot be grouped with other dimensions (Google's rule). Group by it alone, or use get_search_appearance with a breakdown.");
+  if (q.dimensions.includes("searchAppearance") && q.dimensions.length > 1) bad("searchAppearance cannot be grouped with other dimensions (Google's rule). Group by it alone, or use get_gsc_search_appearance with a breakdown.");
   if (q.dimensions.includes("hour") && q.dataState !== "hourly_all") bad('Grouping by hour needs data_state "hourly_all".');
   if (noQueries(q.type) && (q.dimensions.includes("query") || q.filters.some((f) => f.dimension === "query"))) bad(`${TYPE_LABEL[q.type]} data has no queries: drop the query dimension or filter, or use another type.`);
   const pageUsed = q.dimensions.includes("page") || q.filters.some((f) => f.dimension === "page");

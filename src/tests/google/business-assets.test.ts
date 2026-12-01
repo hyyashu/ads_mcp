@@ -79,13 +79,13 @@ describe("business profile", () => {
   });
 
   it("save replaces the business name and adds a checked logo atomically", async () => {
-    const r = await kit.run("save_business_profile", { business_name: "Acme Running", logo_url: "https://cdn.example/logo.png" });
+    const r = await kit.run("update_business_profile", { business_name: "Acme Running", logo_url: "https://cdn.example/logo.png" });
     expect(r.approval?.risk).toBe("write");
     const done = await kit.approveAs(r.approval!.approval_id, kit.owner);
     expect(done.status).toBe("executed");
     expect(mutates[0]!.map((o: any) => Object.keys(o)[0] + ":" + Object.keys(Object.values(o)[0] as object)[0])).toEqual(["customerAssetOperation:remove", "assetOperation:create", "customerAssetOperation:create", "assetOperation:create", "customerAssetOperation:create"]);
     expect(done.result).toMatchObject({ business_name: "Acme Running", business_logo_asset_id: expect.stringMatching(/^\d+$/) });
-    expect((await kit.run("save_business_profile", { logo_url: "https://cdn.example/wide.png" })).error?.message).toContain("aspect ratio");
+    expect((await kit.run("update_business_profile", { logo_url: "https://cdn.example/wide.png" })).error?.message).toContain("aspect ratio");
   });
 
   it("infer reports evidence with sources, including the website's title and description", async () => {

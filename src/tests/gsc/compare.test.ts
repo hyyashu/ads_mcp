@@ -34,13 +34,13 @@ function periods(cur: R[], prev: R[], totals = { cur: [100, 1000, 5], prev: [80,
 const args = { dimension: "query", start_date: "2026-10-15", end_date: "2026-10-28", min_impressions: 0 };
 const sa = () => fake.calls.filter((c) => c.parts[2] === "searchAnalytics").map((c) => c.body);
 
-describe("compare_search_periods", () => {
+describe("compare_gsc_search_periods", () => {
   it("defaults to the same length immediately before and classifies risers, fallers, new and lost", async () => {
     periods(
       [["up", 50, 500, 3], ["down", 5, 100, 9], ["fresh", 7, 70, 4], ["flat", 3, 30, 5]],
       [["up", 10, 400, 6.5], ["down", 20, 200, 4], ["gone", 9, 90, 2], ["flat", 3, 30, 5]],
     );
-    const res = await kit.run("compare_search_periods", args);
+    const res = await kit.run("compare_gsc_search_periods", args);
     expect(res.ok).toBe(true);
     const d = res.data as any;
     expect(d.previous).toMatchObject({ start_date: "2026-10-01", end_date: "2026-10-14", rows_read: 4, truncated: false });
@@ -61,14 +61,14 @@ describe("compare_search_periods", () => {
 
   it("flags explicit dates that run past the latest day with final data", async () => {
     periods([], []);
-    const d = (await kit.run("compare_search_periods", { ...args, end_date: "2026-11-08" })).data as any;
+    const d = (await kit.run("compare_gsc_search_periods", { ...args, end_date: "2026-11-08" })).data as any;
     expect(d.notes.join(" ")).toContain("ends after 2026-11-06, the latest day with final data");
   });
 
   it("a key missing from a period cut at scan_limit is beyond_cap with no values, never zero", async () => {
     const many = (n: number, prefix: string): R[] => Array.from({ length: n }, (_, i) => [`${prefix}${i}`, 1000 - i, 2000, 3]);
     periods(many(1000, "k").concat([["tail", 1, 10, 9]]), [...many(1000, "k"), ["tail", 50, 60, 2], ["rare", 1, 10, 3]]);
-    const d = (await kit.run("compare_search_periods", { ...args, scan_limit: 1000 })).data as any;
+    const d = (await kit.run("compare_gsc_search_periods", { ...args, scan_limit: 1000 })).data as any;
     expect(d.current.truncated).toBe(true);
     expect(d.previous.truncated).toBe(true);
     expect(d.new).toEqual([]);
@@ -83,7 +83,7 @@ describe("compare_search_periods", () => {
     // scan_limit minimum is 1000, so emulate a cut by returning more rows than asked for in the current period only
     const orig = fake.sa;
     fake.sa = (s, b) => (b.startDate === "2026-10-15" && b.dimensions?.[0] === "query" && b.startRow === 0 ? { rows: Array.from({ length: b.rowLimit }, (_, i) => row([`x${i}`, 1, 10, 1])) } : orig(s, b));
-    const d = (await kit.run("compare_search_periods", { ...args, scan_limit: 1000 })).data as any;
+    const d = (await kit.run("compare_gsc_search_periods", { ...args, scan_limit: 1000 })).data as any;
     expect(d.current.truncated).toBe(true);
     expect(d.previous.truncated).toBe(false);
     expect(d.beyond_cap).toBe(1); // "c": unknown in the current period
@@ -96,7 +96,7 @@ describe("compare_search_periods", () => {
     periods([["fresh", 9, 90, 1]], []);
     const orig = fake.sa;
     fake.sa = (s, b) => (b.startDate === "2026-10-01" && b.dimensions?.[0] === "query" && b.startRow === 0 ? { rows: Array.from({ length: b.rowLimit }, (_, i) => row([`x${i}`, 1, 10, 1])) } : orig(s, b));
-    const d = (await kit.run("compare_search_periods", { ...args, scan_limit: 1000 })).data as any;
+    const d = (await kit.run("compare_gsc_search_periods", { ...args, scan_limit: 1000 })).data as any;
     expect(d.current.truncated).toBe(false);
     expect(d.previous.truncated).toBe(true);
     expect(d.beyond_cap).toBe(1); // "fresh": unknown in the previous period
@@ -109,35 +109,35 @@ describe("compare_search_periods", () => {
   it("refuses last_365_days and last_16_months with the default previous period before calling Google; explicit previous dates work", async () => {
     periods([], []);
     for (const period of ["last_365_days", "last_16_months"]) {
-      const res = await kit.run("compare_search_periods", { dimension: "page", period });
+      const res = await kit.run("compare_gsc_search_periods", { dimension: "page", period });
       expect(res.error?.code, period).toBe("invalid_argument");
       expect(res.error!.message).toContain("previous_start_date and previous_end_date");
     }
     expect(fake.calls).toHaveLength(0);
     // last_180_days with its default previous period fits in 16 months
-    expect((await kit.run("compare_search_periods", { dimension: "page", period: "last_180_days" })).ok).toBe(true);
+    expect((await kit.run("compare_gsc_search_periods", { dimension: "page", period: "last_180_days" })).ok).toBe(true);
     // 2026-11-06 is the probe's latest day; last_365_days starts 2025-11-07, so the previous period must end before it
-    const d = (await kit.run("compare_search_periods", { dimension: "page", period: "last_365_days", previous_start_date: "2025-07-15", previous_end_date: "2025-11-06" })).data as any;
+    const d = (await kit.run("compare_gsc_search_periods", { dimension: "page", period: "last_365_days", previous_start_date: "2025-07-15", previous_end_date: "2025-11-06" })).data as any;
     expect(d.current).toMatchObject({ start_date: "2025-11-07", end_date: "2026-11-06" });
     expect(d.periods_equal_length).toBe(false);
   });
 
   it("drops keys under min_impressions and flags unequal periods; refuses overlap and Discover queries", async () => {
     periods([["small", 1, 3, 1], ["big", 9, 90, 1]], [["big", 1, 50, 1]]);
-    const d = (await kit.run("compare_search_periods", { ...args, min_impressions: 10, previous_start_date: "2026-09-01", previous_end_date: "2026-09-30" })).data as any;
+    const d = (await kit.run("compare_gsc_search_periods", { ...args, min_impressions: 10, previous_start_date: "2026-09-01", previous_end_date: "2026-09-30" })).data as any;
     expect(d.new).toEqual([]);
     expect(d.periods_equal_length).toBe(false);
     expect(d.notes.join(" ")).toContain("14 vs 30 days");
-    expect((await kit.run("compare_search_periods", { ...args, previous_start_date: "2026-10-10", previous_end_date: "2026-10-20" })).error?.code).toBe("invalid_argument");
-    expect((await kit.run("compare_search_periods", { ...args, previous_start_date: "2026-10-10" })).error?.code).toBe("invalid_argument");
+    expect((await kit.run("compare_gsc_search_periods", { ...args, previous_start_date: "2026-10-10", previous_end_date: "2026-10-20" })).error?.code).toBe("invalid_argument");
+    expect((await kit.run("compare_gsc_search_periods", { ...args, previous_start_date: "2026-10-10" })).error?.code).toBe("invalid_argument");
     fake.calls = [];
-    expect((await kit.run("compare_search_periods", { ...args, type: "discover" })).error?.code).toBe("invalid_argument");
+    expect((await kit.run("compare_gsc_search_periods", { ...args, type: "discover" })).error?.code).toBe("invalid_argument");
     expect(fake.calls).toHaveLength(0);
   });
 
   it("a named period uses the probe's end date and the previous period before it", async () => {
     periods([], []);
-    const d = (await kit.run("compare_search_periods", { dimension: "page", period: "last_7_days" })).data as any;
+    const d = (await kit.run("compare_gsc_search_periods", { dimension: "page", period: "last_7_days" })).data as any;
     expect(d.current).toMatchObject({ start_date: "2026-10-31", end_date: "2026-11-06", end_basis: "latest_final_data" });
     expect(d.previous).toMatchObject({ start_date: "2026-10-24", end_date: "2026-10-30" });
   });

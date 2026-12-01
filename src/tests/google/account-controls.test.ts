@@ -325,45 +325,45 @@ describe("update_tracking_settings", () => {
   });
 });
 
-describe("set_auto_tagging", () => {
+describe("update_auto_tagging", () => {
   it("turning it off is high impact and warns about GA4 and gclid attribution", async () => {
-    const r = await run("set_auto_tagging", { enabled: false });
+    const r = await run("update_auto_tagging", { enabled: false });
     expect(r.approval).toMatchObject({ risk: "high_impact", summary: expect.stringContaining("breaks GA4 attribution"), change_set: { changes: [{ resource: "account", field: "auto_tagging_enabled", before: true, after: false }] } });
     expect(r.approval?.summary).toContain("gclid");
     const done = await approve(r.approval!.approval_id, kit.second);
     expect(done.status).toBe("executed");
     expect(mutates[0]).toEqual([{ customerOperation: { update: { resourceName: C, autoTaggingEnabled: false }, updateMask: "auto_tagging_enabled" } }]);
     expect(done.result).toEqual({ auto_tagging_enabled: false });
-    expect((await run("set_auto_tagging", { enabled: false })).error?.message).toContain("already off");
+    expect((await run("update_auto_tagging", { enabled: false })).error?.message).toContain("already off");
   });
 
   it("turns it on; an account that never set it reads as off", async () => {
     delete customer.autoTaggingEnabled;
-    const r = await run("set_auto_tagging", { enabled: true });
+    const r = await run("update_auto_tagging", { enabled: true });
     expect(r.approval).toMatchObject({ risk: "high_impact", summary: expect.stringContaining("Turn ON") });
     expect((await approve(r.approval!.approval_id, kit.second)).result).toEqual({ auto_tagging_enabled: true });
-    expect((await run("set_auto_tagging", { enabled: "yes" })).error?.code).toBe("invalid_argument");
+    expect((await run("update_auto_tagging", { enabled: "yes" })).error?.code).toBe("invalid_argument");
   });
 
   it("reports an unconfirmed change and refuses on drift", async () => {
     // A separate workspace: the same change, already applied above, would be refused as a replay.
     const k2 = await googleHarness("ACC2", fake);
-    const r = await k2.run("set_auto_tagging", { enabled: false });
+    const r = await k2.run("update_auto_tagging", { enabled: false });
     dropWrites = true;
     expect((await k2.approveAs(r.approval!.approval_id, k2.second)).status).toBe("unknown_outcome");
     dropWrites = false;
     const k3 = await googleHarness("ACC3", fake);
     mutates = [];
-    const r2 = await k3.run("set_auto_tagging", { enabled: false });
+    const r2 = await k3.run("update_auto_tagging", { enabled: false });
     customer.descriptiveName = "Acme (renamed)";
     expect((await k3.approveAs(r2.approval!.approval_id, k3.second)).result).toMatchObject({ error: { code: "conflict" } });
     expect(mutates).toHaveLength(0);
   });
 });
 
-describe("set_location_bid_modifiers", () => {
+describe("update_location_bid_modifiers", () => {
   it("sets and clears modifiers on targeted locations; raising one is high impact", async () => {
-    const r = await run("set_location_bid_modifiers", { campaign_id: "11", modifiers: [{ criterion_id: "902", bid_modifier: 1.5 }, { criterion_id: "901", bid_modifier: null }] });
+    const r = await run("update_location_bid_modifiers", { campaign_id: "11", modifiers: [{ criterion_id: "902", bid_modifier: 1.5 }, { criterion_id: "901", bid_modifier: null }] });
     expect(r.approval).toMatchObject({
       risk: "high_impact",
       change_set: { changes: [{ field: "location_bid_modifier.2840", before: 1.2, after: null, effect: "decrease_spend" }, { field: "location_bid_modifier.2124", before: null, after: 1.5, effect: "increase_spend" }] },
@@ -378,13 +378,13 @@ describe("set_location_bid_modifiers", () => {
   });
 
   it("lowering only is a write", async () => {
-    const r = await run("set_location_bid_modifiers", { campaign_id: "11", modifiers: [{ criterion_id: "901", bid_modifier: 0.9 }] });
+    const r = await run("update_location_bid_modifiers", { campaign_id: "11", modifiers: [{ criterion_id: "901", bid_modifier: 0.9 }] });
     expect(r.approval?.risk).toBe("write");
     expect((await approve(r.approval!.approval_id)).status).toBe("executed");
   });
 
   it("refuses criteria that are not targeted locations of the campaign, out-of-range values and no-ops", async () => {
-    const set = (modifiers: unknown, campaign_id = "11") => run("set_location_bid_modifiers", { campaign_id, modifiers });
+    const set = (modifiers: unknown, campaign_id = "11") => run("update_location_bid_modifiers", { campaign_id, modifiers });
     expect((await set([{ criterion_id: "903", bid_modifier: 1.1 }])).error?.message).toContain("excluded location");
     expect((await set([{ criterion_id: "904", bid_modifier: 1.1 }])).error?.message).toContain("PROXIMITY criterion, not a location target");
     expect((await set([{ criterion_id: "999", bid_modifier: 1.1 }])).error).toMatchObject({ code: "not_found", message: expect.stringContaining("999") });
@@ -397,11 +397,11 @@ describe("set_location_bid_modifiers", () => {
   });
 
   it("applies nothing on drift and reports unconfirmed writes", async () => {
-    const r = await run("set_location_bid_modifiers", { campaign_id: "11", modifiers: [{ criterion_id: "901", bid_modifier: 2 }] });
+    const r = await run("update_location_bid_modifiers", { campaign_id: "11", modifiers: [{ criterion_id: "901", bid_modifier: 2 }] });
     crit[0]!.bidModifier = 1.3;
     expect((await approve(r.approval!.approval_id, kit.second)).result).toMatchObject({ error: { code: "conflict" } });
     expect(mutates).toHaveLength(0);
-    const r2 = await run("set_location_bid_modifiers", { campaign_id: "11", modifiers: [{ criterion_id: "901", bid_modifier: 2 }] });
+    const r2 = await run("update_location_bid_modifiers", { campaign_id: "11", modifiers: [{ criterion_id: "901", bid_modifier: 2 }] });
     dropWrites = true;
     expect((await approve(r2.approval!.approval_id, kit.second)).status).toBe("unknown_outcome");
   });

@@ -1,4 +1,5 @@
 import { ToolError } from "../../mcp/errors";
+import { parseNum } from "../core/report-math";
 import { GoogleApiClient, type GoogleApiClientOptions, tooManyRows } from "../gapi/client";
 import { type Discovery, MAX_DISCOVERED } from "../gapi/discovery";
 
@@ -66,11 +67,7 @@ export const SA_MAX_ROWS = 50_000;
 const SA_MAX_PAGES = 60;
 
 /** A number from a JSON number or numeric string; anything else is null. */
-export function num(v: unknown): number | null {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
-  return null;
-}
+export const num = parseNum;
 
 const asObject = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const asArray = (v: unknown, what: string): unknown[] => {

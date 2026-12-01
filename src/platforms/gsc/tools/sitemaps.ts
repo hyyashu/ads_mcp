@@ -36,9 +36,9 @@ export const submittedCount = (s: WmxSitemap): number | null => {
   return n.length ? n.reduce((a, b) => a + b, 0) : null;
 };
 
-// ------------------------------------------------------------------------------------------------- list_sitemaps
-export const listSitemaps = gscRead({
-  name: "list_sitemaps",
+// ------------------------------------------------------------------------------------------------- list_gsc_sitemaps
+export const listGscSitemaps = gscRead({
+  name: "list_gsc_sitemaps",
   title: "List sitemaps",
   description:
     "Lists the sitemaps submitted for a Search Console site (or the sitemaps inside one sitemap index): type, whether Google is still processing it, when it was last submitted and last read, error and warning counts, and how many URLs it lists per content type.",
@@ -58,7 +58,7 @@ export const listSitemaps = gscRead({
       returned: sitemaps.length,
       total: all.length,
       truncated: all.length > sitemaps.length,
-      notes: ["errors are problems with the sitemap itself that can stop Google processing it; warnings are mostly about individual URLs.", "Google no longer reports how many listed URLs are indexed; use inspect_url for one URL."],
+      notes: ["errors are problems with the sitemap itself that can stop Google processing it; warnings are mostly about individual URLs.", "Google no longer reports how many listed URLs are indexed; use inspect_gsc_url for one URL."],
     };
   },
 });
@@ -70,10 +70,10 @@ const describeSitemap = (s: WmxSitemap) => {
   return bits.join(", ");
 };
 
-// ------------------------------------------------------------------------------------------------ submit_sitemap
+// ------------------------------------------------------------------------------------------------ submit_gsc_sitemap
 // sitemaps.submit: PUT .../sites/{siteUrl}/sitemaps/{feedpath}, no body, scope webmasters. Restricted users cannot submit.
-export const submitSitemap = gscWrite({
-  name: "submit_sitemap",
+export const submitGscSitemap = gscWrite({
+  name: "submit_gsc_sitemap",
   title: "Submit a sitemap",
   risk: "write",
   description:
@@ -96,7 +96,7 @@ export const submitSitemap = gscWrite({
     const gsc = ctx.services.gsc;
     await gsc.submitSitemap(a.sitemap_url);
     const got = await readBack(() => gsc.getSitemap(a.sitemap_url));
-    if (!got) throw new ToolError("unknown_outcome", "Google accepted the request but the sitemap does not read back yet. Check list_sitemaps before submitting again.");
+    if (!got) throw new ToolError("unknown_outcome", "Google accepted the request but the sitemap does not read back yet. Check list_gsc_sitemaps before submitting again.");
     return { site_url: gsc.siteUrl, sitemap_url: a.sitemap_url, resubmitted: (run.snapshot as { existing: unknown } | null)?.existing != null, last_submitted: got.lastSubmitted ?? null, is_pending: typeof got.isPending === "boolean" ? got.isPending : null };
   },
   verify: async (a, ctx, run) => {
@@ -108,10 +108,10 @@ export const submitSitemap = gscWrite({
   },
 });
 
-// ------------------------------------------------------------------------------------------------ delete_sitemap
+// ------------------------------------------------------------------------------------------------ remove_gsc_sitemap
 // sitemaps.delete: DELETE .../sites/{siteUrl}/sitemaps/{feedpath}, no body, scope webmasters.
-export const deleteSitemap = gscWrite({
-  name: "delete_sitemap",
+export const removeGscSitemap = gscWrite({
+  name: "remove_gsc_sitemap",
   title: "Remove a sitemap",
   risk: "destructive",
   description:
@@ -122,7 +122,7 @@ export const deleteSitemap = gscWrite({
     const gsc = ctx.services.gsc;
     await requireEditor(gsc, "remove sitemaps");
     const sm = (await gsc.listSitemaps()).find((s) => s.path === a.sitemap_url);
-    if (!sm) throw new ToolError("not_found", `${a.sitemap_url} is not a sitemap submitted for ${gsc.siteUrl}. Sitemaps listed inside a sitemap index cannot be removed one by one here; use list_sitemaps for the exact URLs.`);
+    if (!sm) throw new ToolError("not_found", `${a.sitemap_url} is not a sitemap submitted for ${gsc.siteUrl}. Sitemaps listed inside a sitemap index cannot be removed one by one here; use list_gsc_sitemaps for the exact URLs.`);
     const summary = `Remove sitemap ${a.sitemap_url} from Search Console property ${gsc.siteUrl} (${describeSitemap(sm)}).${sm.isSitemapsIndex ? " It is a sitemap index covering other sitemaps." : ""} The file on the website is not changed. Google's API docs do not say whether Google stops reading the URLs it lists.`;
     const changes: Change[] = [{ resource: "sitemap", id: a.sitemap_url, name: null, field: "submission", before: sm.lastSubmitted ?? "submitted", after: null, unit: "text", effect: "remove" }];
     return { summary, changes, snapshot: { site_url: gsc.siteUrl, path: sm.path, last_submitted: sm.lastSubmitted ?? null } };
@@ -130,7 +130,7 @@ export const deleteSitemap = gscWrite({
   execute: async (a, ctx) => {
     const gsc = ctx.services.gsc;
     await gsc.deleteSitemap(a.sitemap_url);
-    if (await readBack(() => gsc.getSitemap(a.sitemap_url))) throw new ToolError("unknown_outcome", "Google accepted the request but the sitemap still reads back. Check list_sitemaps before trying again.");
+    if (await readBack(() => gsc.getSitemap(a.sitemap_url))) throw new ToolError("unknown_outcome", "Google accepted the request but the sitemap still reads back. Check list_gsc_sitemaps before trying again.");
     return { site_url: gsc.siteUrl, sitemap_url: a.sitemap_url, removed: true as const };
   },
   verify: async (a, ctx) => ((await ctx.services.gsc.getSitemap(a.sitemap_url)) ? { outcome: "not_applied" } : { outcome: "applied" }),

@@ -3,14 +3,14 @@ import { ToolError } from "../../../mcp/errors";
 import type { Row } from "../client";
 import { Gaql, fromMicros, lit, num, pick } from "../gaql";
 import { tailId } from "./campaign-reads";
-import { Money, accountId, campaignIds, dateClause, dateFields, datesMsg, datesOk, googleRead, idSchema, keywordItem, keywordKey, ratio, round, str } from "./common";
+import { Money, accountId, campaignIds, dateClause, dateFields, datesMsg, datesOk, googleRead, idSchema, keywordItem, keywordKey, optMoney, optNum, ratio, round, str } from "./common";
 import { activeLists, attachedCampaigns, members } from "./negative-lists";
 import { stateWrite } from "./write-kit";
 
 /** Added by the project owner (2026-11-04) beyond the Adspirer inventory. Fields checked against the v26 field reference. */
 export const period = (a: { date_range: string; start_date?: string; end_date?: string }) => (a.start_date ? `${a.start_date}..${a.end_date}` : a.date_range);
-const n = (r: Row, f: string): number | null => (pick(r, f) === undefined || pick(r, f) === null ? null : num(pick(r, f)));
-const money = (r: Row, f: string): number | null => (pick(r, f) === undefined ? null : fromMicros(pick(r, f)));
+const n = optNum;
+const money = optMoney;
 export const perfSchema = z.object({ impressions: z.number(), clicks: z.number(), cost: Money, conversions: z.number(), conversion_value: z.number(), ctr: z.number().nullable(), average_cpc: Money.nullable(), conversion_rate: z.number().nullable(), cost_per_conversion: Money.nullable(), roas: z.number().nullable() });
 export type Totals = { impressions: number; clicks: number; cost: number; conversions: number; value: number };
 export const add = (t: Totals, r: Row) => {
@@ -223,8 +223,8 @@ export const removeNegativeKeywordsFromList = stateWrite({
   result: (a, _x, _r, before) => ({ shared_set_id: a.shared_set_id, removed: before.members.filter((m) => a.keywords.some((k) => keywordKey(k.text, k.match_type) === m.key)).length, campaigns_affected: before.list.references }),
 });
 
-export const detachNegativeKeywordListFromCampaign = stateWrite({
-  name: "detach_negative_keyword_list_from_campaign",
+export const unlinkNegativeKeywordList = stateWrite({
+  name: "unlink_negative_keyword_list",
   title: "Detach a negative keyword list from a campaign",
   risk: "destructive",
   description: "Stops applying a shared negative keyword list to a campaign, after a person approves it: the campaign may then show ads for searches the list blocked. The list itself and its other campaigns are unchanged. Confirmed by re-reading.",
@@ -247,4 +247,4 @@ export const detachNegativeKeywordListFromCampaign = stateWrite({
   result: (a) => ({ campaign_id: a.campaign_id, shared_set_id: a.shared_set_id, detached: true as const }),
 });
 
-export const keywordSegmentTools = [getKeywordPerformance, getSegmentPerformance, removeNegativeKeywordsFromList, detachNegativeKeywordListFromCampaign];
+export const keywordSegmentTools = [getKeywordPerformance, getSegmentPerformance, removeNegativeKeywordsFromList, unlinkNegativeKeywordList];

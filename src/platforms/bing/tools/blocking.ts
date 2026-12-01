@@ -76,11 +76,11 @@ export const listBingBlockedUrls = bingRead({
   },
 });
 
-// ------------------------------------------------------------------------------------------------- block_bing_url
+// ------------------------------------------------------------------------------------------------- add_bing_url_block
 const BlockResult = z.object({ site_url: z.string(), url: z.string(), entity_type: z.string(), block: z.string(), days_to_expire: z.number().nullable(), note: z.string() });
 
-export const blockBingUrl = bingWrite({
-  name: "block_bing_url",
+export const addBingUrlBlock = bingWrite({
+  name: "add_bing_url_block",
   title: "Block a URL from Bing results",
   risk: "destructive",
   description:
@@ -100,7 +100,7 @@ export const blockBingUrl = bingWrite({
     const all = await getBlockedUrls(bing);
     const same = all.find((b) => b.url === a.url);
     if (same)
-      throw new ToolError("invalid_argument", `${a.url} is already blocked on Bing (${entityWords(same.entityType)}, ${blockWords(same.requestType)}${same.daysToExpire !== null ? `, ${same.daysToExpire} days left` : ""}). Nothing to add; to change the block, unblock it first with unblock_bing_url.`, {
+      throw new ToolError("invalid_argument", `${a.url} is already blocked on Bing (${entityWords(same.entityType)}, ${blockWords(same.requestType)}${same.daysToExpire !== null ? `, ${same.daysToExpire} days left` : ""}). Nothing to add; to change the block, unblock it first with remove_bing_url_block.`, {
         definite: true,
       });
     const covering = all.filter((b) => b.entityType === "directory" && b.url !== a.url && withinSite(b.url, a.url)).map((b) => b.url);
@@ -131,13 +131,13 @@ export const blockBingUrl = bingWrite({
   verify: async (a, ctx) => ((await getBlockedUrls(ctx.services.bing)).some((b) => b.url === a.url && b.entityType === a.entity_type && b.requestType === a.block) ? { outcome: "applied" } : { outcome: "not_applied" }),
 });
 
-// ----------------------------------------------------------------------------------------------- unblock_bing_url
+// ----------------------------------------------------------------------------------------------- remove_bing_url_block
 const findBlocks = (all: BlockedUrl[], a: { url: string; entity_type?: EntityType; block?: RequestType }) =>
   all.filter((b) => b.url === a.url && (a.entity_type === undefined || b.entityType === a.entity_type) && (a.block === undefined || b.requestType === a.block));
 const sameRow = (b: BlockedUrl, raw: Row) => b.url === raw.Url && b.raw.EntityType === raw.EntityType && b.raw.RequestType === raw.RequestType;
 
-export const unblockBingUrl = bingWrite({
-  name: "unblock_bing_url",
+export const removeBingUrlBlock = bingWrite({
+  name: "remove_bing_url_block",
   title: "Unblock a URL on Bing",
   risk: "destructive",
   description:
@@ -270,4 +270,4 @@ export const removeBingSitelinkBlock = bingWrite({
   verify: async (a, ctx) => (sitelinkHits(await getDeepLinkBlocks(ctx.services.bing), sitelinkKey(a)) ? { outcome: "not_applied" } : { outcome: "applied" }),
 });
 
-export const blockingTools: AnyTool[] = [listBingBlockedUrls, blockBingUrl, unblockBingUrl, listBingPreviewBlocks, removeBingPreviewBlock, listBingSitelinkBlocks, removeBingSitelinkBlock];
+export const blockingTools: AnyTool[] = [listBingBlockedUrls, addBingUrlBlock, removeBingUrlBlock, listBingPreviewBlocks, removeBingPreviewBlock, listBingSitelinkBlocks, removeBingSitelinkBlock];

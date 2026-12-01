@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ToolError } from "../../../mcp/errors";
 import type { AnyTool } from "../../../mcp/tool";
+import { ymdSchema } from "../../core/report-math";
 import { getKeyword, getKeywordStats, getRelatedKeywords } from "../api/keywords";
 import { accountId, bingRead, page } from "./common";
 
@@ -14,10 +15,7 @@ import { accountId, bingRead, page } from "./common";
  * the descriptions say so instead of guessing.
  */
 
-const ymd = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD")
-  .refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s, "not a calendar date");
+const ymd = ymdSchema();
 
 const FORMAT_NOTE = "Microsoft does not document the country and language formats; values are sent exactly as given. If Bing rejects them or finds nothing, try the other common form (e.g. country us, language en-US).";
 const DEMAND_NOTE = "Bing-wide search demand for the keyword, not this site's traffic (for the site's own queries use get_bing_top_queries).";

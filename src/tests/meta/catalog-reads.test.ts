@@ -108,7 +108,7 @@ const ins = (ids: Row, m: { spend?: number; impressions?: number; clicks?: numbe
 // ------------------------------------------------------------------------------------------------------------- catalogs
 describe("catalog reads", () => {
   it("declares ads_read, business_management and catalog_management", () => {
-    for (const n of ["list_meta_catalogs", "list_meta_product_sets", "list_meta_products", "get_meta_product_performance", "analyze_meta_catalog_performance", "compare_meta_catalog_product_sets", "detect_meta_catalog_waste", "diagnose_meta_catalog_funnel", "validate_catalog_readiness"])
+    for (const n of ["list_meta_catalogs", "list_meta_product_sets", "list_meta_products", "get_meta_product_performance", "analyze_meta_catalog_performance", "compare_meta_catalog_product_sets", "analyze_meta_catalog_waste", "analyze_meta_catalog_funnel", "validate_meta_catalog_readiness"])
       expect(deps.registry.get(n)!.permissions.platformPermissions, n).toEqual(["ads_read", "business_management", "catalog_management"]);
     for (const n of ["list_meta_promotable_apps", "get_meta_app_summary", "get_meta_app_campaigns", "get_meta_app_adsets", "get_meta_app_creatives"]) expect(deps.registry.get(n)!.permissions.platformPermissions, n).toEqual(["ads_read"]);
   });
@@ -241,14 +241,14 @@ describe("catalog performance", () => {
 
   it("refuses insights tools for a catalog outside the account's business", async () => {
     requests = [];
-    for (const n of ["get_meta_product_performance", "analyze_meta_catalog_performance", "compare_meta_catalog_product_sets", "diagnose_meta_catalog_funnel", "validate_catalog_readiness"])
+    for (const n of ["get_meta_product_performance", "analyze_meta_catalog_performance", "compare_meta_catalog_product_sets", "analyze_meta_catalog_funnel", "validate_meta_catalog_readiness"])
       expect(errCode(await run(n, { catalog_id: "399999" })), n).toBe("not_found");
-    expect(errCode(await run("detect_meta_catalog_waste", { catalog_id: "399999", min_spend: 1 }))).toBe("not_found");
+    expect(errCode(await run("analyze_meta_catalog_waste", { catalog_id: "399999", min_spend: 1 }))).toBe("not_found");
     expect(requests.some((q) => q.path.endsWith("/insights") || q.path.startsWith("399999"))).toBe(false);
   });
 
   it("detects waste: ad sets without conversions and rejected or out-of-stock products with spend", async () => {
-    const d = data<{ ad_sets_without_conversions: Row[]; products_with_spend: Row[]; unmatched_product_values: number; wasted_spend: number }>(await run("detect_meta_catalog_waste", { catalog_id: CAT, min_spend: 20 }));
+    const d = data<{ ad_sets_without_conversions: Row[]; products_with_spend: Row[]; unmatched_product_values: number; wasted_spend: number }>(await run("analyze_meta_catalog_waste", { catalog_id: CAT, min_spend: 20 }));
     expect(d.ad_sets_without_conversions).toEqual([{ ad_set_id: "600002", name: "Bags AS", campaign_id: "200001", product_set_id: "310002", spend: 20 }]);
     expect(d.wasted_spend).toBe(20);
     expect(d.products_with_spend).toEqual([
@@ -258,13 +258,13 @@ describe("catalog performance", () => {
     expect(d.unmatched_product_values).toBe(2);
     const oos = requests.find((q) => q.path === `${CAT}/products` && q.params.get("filter"))!;
     expect(JSON.parse(oos.params.get("filter")!)).toEqual({ availability: { eq: "out of stock" } });
-    const above = data<{ ad_sets_without_conversions: Row[] }>(await run("detect_meta_catalog_waste", { catalog_id: CAT, min_spend: 20.5 }));
+    const above = data<{ ad_sets_without_conversions: Row[] }>(await run("analyze_meta_catalog_waste", { catalog_id: CAT, min_spend: 20.5 }));
     expect(above.ad_sets_without_conversions).toEqual([]);
-    expect(errCode(await run("detect_meta_catalog_waste", { catalog_id: CAT }))).toBe("invalid_argument");
+    expect(errCode(await run("analyze_meta_catalog_waste", { catalog_id: CAT }))).toBe("invalid_argument");
   });
 });
 
-describe("diagnose_meta_catalog_funnel", () => {
+describe("analyze_meta_catalog_funnel", () => {
   const ev = (vc: number, atc: number, ic: number, pur: number) => [
     { action_type: "offsite_conversion.fb_pixel_view_content", value: String(vc) },
     { action_type: "offsite_conversion.fb_pixel_add_to_cart", value: String(atc) },
@@ -274,7 +274,7 @@ describe("diagnose_meta_catalog_funnel", () => {
 
   it("counts the four pixel steps and the drop-off between them", async () => {
     insights = () => [ins({}, { actions: ev(1000, 200, 100, 25) })];
-    const d = data<{ steps: Row[]; transitions: Row[]; weakest_transition: string; view_to_purchase_rate: number; scope: string }>(await run("diagnose_meta_catalog_funnel", {}));
+    const d = data<{ steps: Row[]; transitions: Row[]; weakest_transition: string; view_to_purchase_rate: number; scope: string }>(await run("analyze_meta_catalog_funnel", {}));
     expect(last("/insights").params.get("level")).toBe("account");
     expect(d.scope).toBe("ad account");
     expect(d.steps.map((x) => x.action_type)).toEqual(["offsite_conversion.fb_pixel_view_content", "offsite_conversion.fb_pixel_add_to_cart", "offsite_conversion.fb_pixel_initiate_checkout", "offsite_conversion.fb_pixel_purchase"]);
@@ -289,7 +289,7 @@ describe("diagnose_meta_catalog_funnel", () => {
 
   it("gives null rates for empty steps and flags inconsistent tracking", async () => {
     insights = () => [ins({}, { actions: ev(0, 0, 10, 20) })];
-    const d = data<{ transitions: Row[]; view_to_purchase_rate: null }>(await run("diagnose_meta_catalog_funnel", {}));
+    const d = data<{ transitions: Row[]; view_to_purchase_rate: null }>(await run("analyze_meta_catalog_funnel", {}));
     expect(d.transitions[0]).toMatchObject({ rate: null, drop_off: null });
     expect(d.transitions[2]).toMatchObject({ rate: 2, inconsistent: true });
     expect(d.view_to_purchase_rate).toBeNull();
@@ -297,14 +297,14 @@ describe("diagnose_meta_catalog_funnel", () => {
 
   it("restricts to the catalog's ad sets when catalog_id is given", async () => {
     insights = () => [ins({ adset_id: "600001" }, { actions: ev(10, 5, 2, 1) }), ins({ adset_id: "600003" }, { actions: ev(1000, 1000, 1000, 1000) })];
-    const d = data<{ steps: Row[] }>(await run("diagnose_meta_catalog_funnel", { catalog_id: CAT }));
+    const d = data<{ steps: Row[] }>(await run("analyze_meta_catalog_funnel", { catalog_id: CAT }));
     expect(d.steps.map((x) => x.count)).toEqual([10, 5, 2, 1]);
   });
 });
 
-describe("validate_catalog_readiness", () => {
+describe("validate_meta_catalog_readiness", () => {
   it("fails the checks Meta reports problems for, with a doc source each", async () => {
-    const d = data<{ ready: boolean; overall: string; checks: Row[] }>(await run("validate_catalog_readiness", { catalog_id: CAT }));
+    const d = data<{ ready: boolean; overall: string; checks: Row[] }>(await run("validate_meta_catalog_readiness", { catalog_id: CAT }));
     expect(d.checks.map((c) => [c.check, c.status])).toEqual([
       ["has_items", "pass"],
       ["items_approved", "fail"],
@@ -319,9 +319,9 @@ describe("validate_catalog_readiness", () => {
 
   it("passes a clean catalog and reports unknown when Meta returns no count", async () => {
     edgeFn = (path) => (path === `${CAT}/products` ? [] : undefined);
-    expect(data<{ ready: boolean }>(await run("validate_catalog_readiness", { catalog_id: CAT })).ready).toBe(true);
+    expect(data<{ ready: boolean }>(await run("validate_meta_catalog_readiness", { catalog_id: CAT })).ready).toBe(true);
     noSummary = true;
-    const d = data<{ ready: boolean; overall: string; checks: Row[] }>(await run("validate_catalog_readiness", { catalog_id: CAT }));
+    const d = data<{ ready: boolean; overall: string; checks: Row[] }>(await run("validate_meta_catalog_readiness", { catalog_id: CAT }));
     expect(d).toMatchObject({ ready: false, overall: "unknown" });
     expect(d.checks.find((c) => c.check === "items_approved")!.status).toBe("unknown");
   });
@@ -329,7 +329,7 @@ describe("validate_catalog_readiness", () => {
   it("fails an empty catalog with no event source", async () => {
     edges["900/owned_product_catalogs"] = [{ id: CAT, name: "Main", product_count: 0 }];
     edges[`${CAT}/external_event_sources`] = [];
-    const d = data<{ checks: Row[] }>(await run("validate_catalog_readiness", { catalog_id: CAT }));
+    const d = data<{ checks: Row[] }>(await run("validate_meta_catalog_readiness", { catalog_id: CAT }));
     expect(d.checks.find((c) => c.check === "has_items")!.status).toBe("fail");
     expect(d.checks.find((c) => c.check === "event_source_connected")!.status).toBe("fail");
   });

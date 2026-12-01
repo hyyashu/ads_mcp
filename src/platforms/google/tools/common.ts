@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { ToolError } from "../../../mcp/errors";
 import { asText, platformTools } from "../../core/tool-defs";
+import { ymdSchema } from "../../core/report-math";
 import type { GoogleAdsClient } from "../client";
-import { DURING, Gaql, isRealDate, lit, pick } from "../gaql";
+import { DURING, Gaql, lit, num, fromMicros, pick } from "../gaql";
 import type { GoogleServices } from "../services";
 
 export const ADS_SCOPE = "https://www.googleapis.com/auth/adwords";
@@ -13,8 +14,8 @@ export const campaignIds = z.array(z.string().regex(/^\d{1,20}$/, "numeric campa
 /** Either a named period (evaluated in the account's own time zone by Google) or an explicit start/end date. */
 export const dateFields = {
   date_range: z.enum(DURING).default("LAST_30_DAYS").describe("Named period, evaluated in the account's time zone."),
-  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, "not a real date").optional().describe("Explicit start date (YYYY-MM-DD). Use with end_date; overrides date_range."),
-  end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isRealDate, "not a real date").optional().describe("Explicit end date (YYYY-MM-DD)."),
+  start_date: ymdSchema().optional().describe("Explicit start date (YYYY-MM-DD). Use with end_date; overrides date_range."),
+  end_date: ymdSchema().optional().describe("Explicit end date (YYYY-MM-DD)."),
 };
 export const datesOk = (v: { start_date?: string; end_date?: string }) => (v.start_date === undefined) === (v.end_date === undefined);
 export const datesMsg = { message: "start_date and end_date must be given together" };
@@ -53,6 +54,18 @@ export const idSchema = z.string().regex(/^\d{1,20}$/, "numeric id");
 /** A field from a GAQL row as a string, or null when absent. */
 /** A GAQL field (snake_case path, read from Google's camelCase JSON) as text, or null when absent. */
 export const str = (row: Record<string, unknown>, field: string): string | null => asText(pick(row, field));
+
+/** A GAQL numeric field from a row, or null when absent. */
+export const optNum = (row: Record<string, unknown>, field: string): number | null => {
+  const v = pick(row, field);
+  return v === undefined || v === null ? null : num(v);
+};
+
+/** A GAQL *_micros field converted to currency units, or null when absent. */
+export const optMoney = (row: Record<string, unknown>, field: string): number | null => {
+  const v = pick(row, field);
+  return v === undefined || v === null ? null : fromMicros(v);
+};
 
 /** Currency units to micros, rounded to the nearest micro. */
 export const toMicros = (units: number): number => Math.round(units * 1_000_000);

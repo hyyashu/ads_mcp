@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ToolError } from "../../mcp/errors";
-import { isRealDate, round, todayIn } from "../core/report-math";
+import { round, todayIn, ymdSchema } from "../core/report-math";
 import { HARD_ROW_CAP } from "../gapi/client";
 import type { Ga4Client } from "./client";
 import type { FilterExpression, Ga4Filter, StringMatchType, Ga4Metadata, Ga4Row, MetricMetadata, NumericValue, OrderBy, PropertyQuota, ResponseMetaData, RunReportBody, RunReportResponse } from "./types";
@@ -33,7 +33,7 @@ export const eventName = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/, "event
 export const GA4_DATE_RANGES = ["TODAY", "YESTERDAY", "LAST_7_DAYS", "LAST_14_DAYS", "LAST_28_DAYS", "LAST_30_DAYS", "LAST_90_DAYS", "THIS_MONTH", "LAST_MONTH"] as const;
 export type Ga4DateRangeName = (typeof GA4_DATE_RANGES)[number];
 
-export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD").refine(isRealDate, "not a real date");
+export const day = ymdSchema("use YYYY-MM-DD");
 
 /** Spread into a tool's input. Pair with `.refine(datesOk, datesMsg)` on the object. */
 export const periodFields = {

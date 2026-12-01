@@ -23,17 +23,17 @@ const ALL = [
   "run_ga4_pivot_report",
   "run_ga4_funnel_report",
   "get_ga4_realtime",
-  "get_traffic_by_channel",
-  "get_campaign_traffic",
-  "get_landing_page_performance",
+  "get_ga4_traffic_by_channel",
+  "get_ga4_campaign_traffic",
+  "get_ga4_landing_page_performance",
   "get_google_ads_traffic_in_ga4",
-  "get_conversion_events",
+  "get_ga4_conversion_events",
   "get_ga4_ads_links",
   "get_ga4_attribution_settings",
   "get_ga4_change_history",
-  "create_key_event",
-  "remove_key_event",
-  "create_custom_dimension",
+  "create_ga4_key_event",
+  "remove_ga4_key_event",
+  "create_ga4_custom_dimension",
   "create_ga4_audience",
 ];
 
@@ -42,10 +42,10 @@ const ARGS: Record<string, Record<string, unknown>> = {
   run_ga4_report: { metrics: ["sessions"] },
   run_ga4_pivot_report: { metrics: ["sessions"], pivots: [{ dimensions: ["country"], limit: 5 }] },
   run_ga4_funnel_report: { steps: [{ name: "a", event_name: "a" }, { name: "b", event_name: "b" }] },
-  get_conversion_events: {},
-  create_key_event: { event_name: "lead" },
-  remove_key_event: { event_name: "purchase" },
-  create_custom_dimension: { parameter_name: "p", display_name: "P", scope: "EVENT" },
+  get_ga4_conversion_events: {},
+  create_ga4_key_event: { event_name: "lead" },
+  remove_ga4_key_event: { event_name: "purchase" },
+  create_ga4_custom_dimension: { parameter_name: "p", display_name: "P", scope: "EVENT" },
   create_ga4_audience: { display_name: "A", description: "d", membership_duration_days: 30, include_events: ["a"] },
 };
 
@@ -86,7 +86,7 @@ describe("GA4 tools: shared rules", () => {
 
   it("429 RESOURCE_EXHAUSTED on a Data call is quota_exceeded and sent once", async () => {
     f.fail[":runReport"] = { status: 429, body: quotaError };
-    const r = await kit.run("get_traffic_by_channel", {});
+    const r = await kit.run("get_ga4_traffic_by_channel", {});
     expect(r.error).toMatchObject({ code: "quota_exceeded" });
     expect(f.dataCalls(":runReport")).toHaveLength(1);
   });

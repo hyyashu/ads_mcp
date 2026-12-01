@@ -71,6 +71,13 @@
       "when": 1794261476592,
       "tag": "0009_nervous_dragon_lord",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795814609183,
+      "tag": "0010_grey_obadiah_stane",
+      "breakpoints": true
     }
   ]
 }
