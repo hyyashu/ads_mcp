@@ -24,7 +24,7 @@ import type { Platform } from "@/lib/dashboard/types";
  * Connect (or reconnect) a platform: the server returns the platform's consent page, the browser goes there and the platform
  * sends it back to the server's /connect/{platform}/callback, which lands on the dashboard again.
  */
-export function ConnectButton({ platform, label, live }: { platform: Platform; label: string; live: boolean }) {
+export function ConnectButton({ platform, label, live, variant = "default" }: { platform: Platform; label: string; live: boolean; variant?: "default" | "outline" }) {
   const [busy, setBusy] = useState(false);
   async function go(access: "read" | "write") {
     if (!live) return void toast("Example data", { description: "Connecting works once the dashboard is connected to your workspace." });
@@ -40,8 +40,8 @@ export function ConnectButton({ platform, label, live }: { platform: Platform; l
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" disabled={busy}>
-          {busy ? <Loader2 className="animate-spin" /> : <Plus />} {label} <ChevronDown className="opacity-70" />
+        <Button size="sm" variant={variant} disabled={busy}>
+          {busy ? <Loader2 className="animate-spin" /> : variant === "default" ? <Plus /> : null} {label} <ChevronDown className="opacity-70" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">

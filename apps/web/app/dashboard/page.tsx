@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { ArrowRight, CheckCircle2, Plug, Wrench, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getActivity, getApprovals, getConnections, getMe, getRules, getUsage, isSample } from "@/lib/dashboard/api";
+import { summarizeConnections } from "@/lib/dashboard/connections";
 import { EVENT_LABEL, timeAgo } from "@/lib/dashboard/format";
 import { ApprovalCard } from "./_components/approval-card";
 import { CopyField } from "./_components/copy-field";
@@ -17,7 +18,8 @@ export default async function Overview() {
 
   const pending = approvals.filter((a) => a.status === "pending");
   const accounts = connections.flatMap((c) => c.accounts);
-  const needsReauth = connections.filter((c) => c.status === "needs_reauth");
+  // Per platform: an old, empty sign-in left behind by a reconnect must not count as "reconnect needed".
+  const needsReauth = [...summarizeConnections(connections).values()].filter((p) => p.status === "needs_reauth");
   const calls14 = usage.reduce((s, d) => s + d.calls, 0);
   const max = Math.max(...usage.map((d) => d.calls), 1);
   const firstName = me.email.split("@")[0]!.replace(/^./, (c) => c.toUpperCase());
