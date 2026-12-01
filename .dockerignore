@@ -12,3 +12,5 @@ scripts/*.py
 *.log
 Dockerfile
 .dockerignore
+# The web app is its own image (apps/web/Dockerfile).
+apps
