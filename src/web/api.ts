@@ -4,9 +4,10 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { HttpBindings } from "@hono/node-server";
 import { z } from "zod";
+import { OAuthError } from "../auth/oauth-server";
 import { CONNECT_SLUGS, type PlatformKey } from "../auth/platform-oauth";
 import { clearCookie, destroySession, getSession, type WebSession } from "../auth/web-session";
-import { apiToken, appUser, approvalRequest, auditLog, connectedAccount, oauthAccessToken, oauthClient, oauthRefreshToken, platformConnection, tenant, usageCounter, webSession } from "../db/schema";
+import { accountLink, apiToken, appUser, approvalRequest, auditLog, connectedAccount, oauthAccessToken, oauthClient, oauthRefreshToken, platformConnection, tenant, usageCounter, webSession } from "../db/schema";
 import { ToolError } from "../mcp/errors";
 import { createExecutor } from "../mcp/pipeline";
 import { AutomationRulesSchema, autoApprovedToday, loadRules, saveRules } from "../policy/automation";
@@ -47,8 +48,25 @@ export function createApi(d: WebDeps, o: { maxBodyBytes: number }) {
 
   api.use(bodyLimit({ maxSize: o.maxBodyBytes, onError: (c) => c.json({ error: "Request body too large." }, 413) }));
 
-  // Session and same-origin checks, before any route.
+  // ---------------------------------------------------------- public ----
+  // No sign-in: what the public pages (legal, data deletion) need. Read-only, nothing about any workspace.
+  api.get("/public/info", (c) => c.json({ appName: d.config.appName ?? "JackOfAds", supportEmail: d.config.supportEmail ?? null, issuer: d.config.issuer, mcpUrl: d.config.resource }));
+
+  /** Status of a Meta data deletion request, by the confirmation code Meta showed the person. Reveals only whether it ran and when. */
+  api.get("/public/data-deletion-status", async (c) => {
+    const code = (c.req.query("code") ?? "").trim();
+    if (!/^[A-Za-z0-9_-]{6,100}$/.test(code)) return c.json({ error: "Invalid confirmation code." }, 400);
+    const [hit] = await d.db
+      .select({ createdAt: auditLog.createdAt })
+      .from(auditLog)
+      .where(and(eq(auditLog.event, "connection.meta_data_deletion"), eq(auditLog.outcome, code)))
+      .limit(1);
+    return c.json({ code, completedAt: hit ? iso(hit.createdAt) : null });
+  });
+
+  // Session and same-origin checks, before every other route.
   api.use(async (c, next) => {
+    if (c.req.path.startsWith("/api/public/")) return next();
     const s = await getSession(d.db, c.req.header("cookie"));
     if (!s) return c.json({ error: "Sign in required." }, 401);
     if (c.req.method !== "GET" && c.req.method !== "HEAD") {
@@ -290,6 +308,113 @@ export function createApi(d: WebDeps, o: { maxBodyBytes: number }) {
       throw new ToolError("not_found", "No such token.");
     }
     await audit(d.db, { tenantId: s.tenantId, userId: s.userId, event: "token.revoked", refId: id.slice(0, 200) });
+    return c.json({ ok: true });
+  });
+
+  // ---------------------------------------------------- OAuth consent ----
+  // The consent page for MCP clients (Claude, ChatGPT...) is rendered by the web app at /authorize; these two endpoints do the
+  // work. The request is validated on both calls (never trust what the page sends back), and only a signed-in browser on this
+  // site can allow it: same session and Origin checks as the rest of /api.
+  const oauthErrorRedirect = (redirectUri: string, error: string, description: string, state?: string) => {
+    const u = new URL(redirectUri);
+    u.searchParams.set("error", error);
+    u.searchParams.set("error_description", description);
+    if (state) u.searchParams.set("state", state);
+    u.searchParams.set("iss", d.config.issuer);
+    return u.toString();
+  };
+  const AUTHORIZE_PARAMS = ["client_id", "redirect_uri", "response_type", "code_challenge", "code_challenge_method", "state", "scope", "resource"] as const;
+
+  api.get("/oauth/authorize", async (c) => {
+    const s = c.get("s");
+    const check = await d.oauth.checkAuthorize(new URL(c.req.url).searchParams);
+    if (check.kind === "page_error") return c.json({ error: check.message }, 400);
+    if (check.kind === "redirect_error") return c.json({ redirect: oauthErrorRedirect(check.redirectUri, check.error, check.description, check.state) });
+    let host = check.redirectUri;
+    try {
+      const u = new URL(check.redirectUri);
+      host = u.host || u.protocol;
+    } catch {
+      /* keep the raw value */
+    }
+    // Owners and admins choose read only or read and propose changes; members only ever get read.
+    const canChooseAccess = s.role !== "member" && check.scopes.includes("ads:write");
+    return c.json({ client: { name: check.client.name }, redirectHost: host, scopes: check.scopes, canChooseAccess });
+  });
+
+  api.post("/oauth/authorize", async (c) => {
+    const s = c.get("s");
+    const b = await body(
+      c,
+      z.object({
+        params: z.record(z.string(), z.string().max(4000)),
+        decision: z.enum(["allow", "deny"]),
+        access: z.enum(["read", "write"]).optional(),
+      }),
+    );
+    const q = new URLSearchParams();
+    for (const k of AUTHORIZE_PARAMS) if (b.params[k] !== undefined) q.set(k, b.params[k]!);
+    const check = await d.oauth.checkAuthorize(q);
+    if (check.kind === "page_error") return c.json({ error: check.message }, 400);
+    if (check.kind === "redirect_error") return c.json({ redirect: oauthErrorRedirect(check.redirectUri, check.error, check.description, check.state) });
+    if (b.decision !== "allow") return c.json({ redirect: oauthErrorRedirect(check.redirectUri, "access_denied", "The user denied the request", check.state) });
+    try {
+      // "read" narrows the grant to ads:read. issueCode still caps the scopes by role, so a forged access=write cannot give a
+      // member, or a client that did not ask for it, write access.
+      const granted = b.access === "read" ? ["ads:read"] : check.scopes;
+      const { code } = await d.oauth.issueCode({ client: check.client, redirectUri: check.redirectUri, codeChallenge: check.codeChallenge, scopes: granted, user: { id: s.userId, tenantId: s.tenantId, role: s.role } });
+      await audit(d.db, { tenantId: s.tenantId, userId: s.userId, event: "oauth.consent", refId: check.client.clientId, outcome: "granted" });
+      const target = new URL(check.redirectUri);
+      target.searchParams.set("code", code);
+      if (check.state) target.searchParams.set("state", check.state);
+      target.searchParams.set("iss", d.config.issuer);
+      return c.json({ redirect: target.toString() });
+    } catch (e) {
+      const err = e instanceof OAuthError ? e : new OAuthError("server_error", "failed");
+      return c.json({ redirect: oauthErrorRedirect(check.redirectUri, err.error, err.message, check.state) });
+    }
+  });
+
+  // -------------------------------------------------------- account links ----
+  // Links between two accounts of this workspace (an ad account and its Search Console site, GA4 property or Tag Manager
+  // container), used by the combined tools. Everyone sees them; only owners and admins change them.
+  api.get("/links", async (c) => {
+    const s = c.get("s");
+    const [links, accounts] = await Promise.all([
+      d.db.select().from(accountLink).where(eq(accountLink.tenantId, s.tenantId)).orderBy(accountLink.createdAt),
+      d.db.select({ id: connectedAccount.id, platform: connectedAccount.platform, name: connectedAccount.displayName, ext: connectedAccount.externalId }).from(connectedAccount).where(eq(connectedAccount.tenantId, s.tenantId)),
+    ]);
+    const byId = new Map(accounts.map((a) => [a.id, { id: a.id, platform: a.platform, name: a.name || a.ext, externalId: a.ext }]));
+    return c.json({
+      canManage: ADMIN.has(s.role),
+      links: links.map((l) => ({ id: l.id, a: byId.get(l.accountAId) ?? null, b: byId.get(l.accountBId) ?? null, createdAt: iso(l.createdAt) })),
+    });
+  });
+
+  api.post("/links", async (c) => {
+    const s = c.get("s");
+    requireAdmin(s);
+    const { account_a: a, account_b: b } = await body(c, z.object({ account_a: z.string().min(1).max(100), account_b: z.string().min(1).max(100) }));
+    if (a === b) throw new ToolError("invalid_argument", "Choose two different accounts to link.");
+    // Both must be accounts of THIS workspace: an id from another workspace is refused like an unknown one.
+    const found = await d.db.select({ id: connectedAccount.id, platform: connectedAccount.platform }).from(connectedAccount).where(and(eq(connectedAccount.tenantId, s.tenantId), inArray(connectedAccount.id, [a, b])));
+    if (found.length !== 2) throw new ToolError("not_found", "One of those accounts was not found in this workspace.");
+    if (found[0]!.platform === found[1]!.platform) throw new ToolError("invalid_argument", "Link accounts of different products (for example an ad account and its GA4 property).");
+    const [lo, hi] = a < b ? [a, b] : [b, a];
+    const inserted = await d.db.insert(accountLink).values({ tenantId: s.tenantId, accountAId: lo, accountBId: hi }).onConflictDoNothing().returning({ id: accountLink.id });
+    if (!inserted.length) throw new ToolError("conflict", "Those accounts are already linked.");
+    await audit(d.db, { tenantId: s.tenantId, userId: s.userId, event: "account_link.created", refId: inserted[0]!.id });
+    return c.json({ id: inserted[0]!.id });
+  });
+
+  api.post("/links/:id/remove", async (c) => {
+    const s = c.get("s");
+    requireAdmin(s);
+    await body(c, z.object({}).passthrough());
+    const id = c.req.param("id");
+    const gone = await d.db.delete(accountLink).where(and(eq(accountLink.id, id), eq(accountLink.tenantId, s.tenantId))).returning({ id: accountLink.id });
+    if (!gone.length) throw new ToolError("not_found", "No such link.");
+    await audit(d.db, { tenantId: s.tenantId, userId: s.userId, event: "account_link.removed", refId: id });
     return c.json({ ok: true });
   });
 
