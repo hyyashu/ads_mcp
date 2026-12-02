@@ -98,7 +98,7 @@ export function ClientGrid({ platform }: { platform?: Platform }) {
       {CLIENTS.map((c) => (
         <Link
           key={c.key}
-          href={platform ? `/${platform.base}-${c.slug}` : `/docs/ai-apps/${c.slug}`}
+          href={platform ? `/${platform.base}-${c.slug}` : `/setup/${c.slug}`}
           className="flex items-center gap-3 rounded-xl border bg-surface p-4 font-medium text-ink hover:border-brand/40 hover:text-brand"
         >
           <LogoDisc name={c.logo} size={40} /> {c.name}

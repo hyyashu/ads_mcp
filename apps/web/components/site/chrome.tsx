@@ -7,6 +7,7 @@ import { CLIENTS, PLATFORMS } from "@/lib/site/data";
 const NAV = [
   { href: "/#platforms", label: "Platforms" },
   { href: "/use-cases", label: "Use cases" },
+  { href: "/setup", label: "Setup" },
   { href: "/docs", label: "Docs" },
   { href: "/security", label: "Security" },
   { href: "/pricing", label: "Pricing" },
@@ -60,9 +61,10 @@ export function SiteFooter() {
           <p className="max-w-[280px] text-sm text-ink-muted">Your AI runs your ads and search accounts. You approve every change.</p>
         </div>
         {col("Platforms", PLATFORMS.map((p) => ({ href: `/${p.slug}`, label: p.short })))}
-        {col("AI apps", CLIENTS.map((c) => ({ href: `/docs/ai-apps/${c.slug}`, label: c.name })))}
+        {col("AI apps", CLIENTS.map((c) => ({ href: `/setup/${c.slug}`, label: c.name })))}
         {col("Resources", [
-          { href: "/docs/quickstart", label: "Quickstart" },
+          { href: "/setup", label: "Setup" },
+          { href: "/docs", label: "Docs" },
           { href: "/use-cases", label: "Use cases" },
           { href: "/compare", label: "Compare" },
           { href: "/security", label: "Security" },
@@ -120,8 +122,8 @@ export function Cta({ title = "Let your AI run the ads. Keep the final say.", te
           <Link href="/signup" className="inline-flex items-center gap-2 rounded-xl border-4 border-border bg-brand px-5 py-2.5 font-medium text-on-brand hover:bg-ink hover:text-bg">
             Start free <ArrowRight className="size-4" />
           </Link>
-          <Link href="/docs/quickstart" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 font-medium text-ink hover:text-brand">
-            Read the quickstart
+          <Link href="/setup" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 font-medium text-ink hover:text-brand">
+            See how to set up
           </Link>
         </div>
       </div>

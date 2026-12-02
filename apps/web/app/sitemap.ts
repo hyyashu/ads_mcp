@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { COMPARISONS, PLATFORM_CLIENT_PAGES, PLATFORMS, SITE_URL, USE_CASES } from "@/lib/site/data";
+import { CLIENTS, COMPARISONS, PLATFORM_CLIENT_PAGES, PLATFORMS, SITE_URL, USE_CASES } from "@/lib/site/data";
 import { source } from "@/lib/source";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -8,6 +8,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("/", 1),
     ...PLATFORMS.map((p) => page(`/${p.slug}`, 0.9)),
     page("/pricing", 0.8),
+    page("/setup", 0.8),
+    ...CLIENTS.map((c) => page(`/setup/${c.slug}`, 0.7)),
     // Every docs page: guides first, the tool reference lower.
     ...source.getPages().map((p) => page(p.url, p.url === "/docs" || p.url === "/docs/quickstart" ? 0.8 : p.slugs[0] === "tools" ? (p.slugs.length > 2 ? 0.4 : 0.6) : 0.7)),
     page("/security", 0.7),

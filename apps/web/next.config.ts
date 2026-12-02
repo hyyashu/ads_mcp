@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import { createMDX } from "fumadocs-mdx/next";
 
-/** The AI app setup guides moved from /docs/<app> to /docs/ai-apps/<app> when the docs moved to Fumadocs. */
+/** The AI app setup pages moved from /docs/<app> to /setup/<app> when /docs became the Fumadocs docs. */
 const AI_APPS = ["claude", "chatgpt", "claude-code", "cursor", "codex"];
 
 const nextConfig: NextConfig = {
@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
     };
   },
   async redirects() {
-    return AI_APPS.map((app) => ({ source: `/docs/${app}`, destination: `/docs/ai-apps/${app}`, permanent: true }));
+    return AI_APPS.map((app) => ({ source: `/docs/${app}`, destination: `/setup/${app}`, permanent: true }));
   },
   // No page may be shown inside another site's frame (the OAuth consent and approval pages above all: clickjacking).
   async headers() {

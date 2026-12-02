@@ -87,6 +87,7 @@ export default function Home() {
         <nav className={s.nav} aria-label="Main">
           <a href="#platforms">Platforms</a>
           <a href="/use-cases">Use cases</a>
+          <a href="/setup">Setup</a>
           <a href="/docs">Docs</a>
           <a href="/security">Security</a>
           <a href="/pricing">Pricing</a>
@@ -320,7 +321,8 @@ export default function Home() {
           </div>
           <div>
             <p className="h4">Resources</p>
-            <a href="/docs/quickstart">Quickstart</a>
+            <a href="/setup">Setup</a>
+            <a href="/docs">Docs</a>
             <a href="/docs">Setup guides</a>
             <a href="/use-cases">Use cases</a>
           </div>

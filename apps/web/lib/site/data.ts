@@ -168,7 +168,7 @@ export interface Client {
   key: string;
   name: string;
   logo: BrandName;
-  /** /docs/ai-apps/{slug}, and the suffix of platform × client pages. */
+  /** /setup/{slug} (and /docs/ai-apps/{slug}), and the suffix of platform × client pages. */
   slug: string;
   summary: string;
   steps: { title: string; text: string; code?: string }[];
