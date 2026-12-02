@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
-import { CLIENTS, COMPARISONS, PLATFORM_CLIENT_PAGES, PLATFORMS, SITE_URL, USE_CASES } from "@/lib/site/data";
+import { CLIENTS, PLATFORM_CLIENT_PAGES, PLATFORMS, SITE_URL, USE_CASES } from "@/lib/site/data";
 import { source } from "@/lib/source";
 import { POSTS } from "@/lib/blog";
 import { CALCULATORS } from "@/lib/site/calculators";
-import { ALTERNATIVES } from "@/lib/site/alternatives";
+import { ALTERNATIVE_PAGES, COMPARE_PAGES } from "@/lib/marketing";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const page = (path: string, priority: number): MetadataRoute.Sitemap[number] => ({ url: `${SITE_URL}${path}`, changeFrequency: "weekly", priority });
@@ -24,8 +24,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...CALCULATORS.map((c) => page(`/tools/${c.slug}`, 0.6)),
     page("/compare", 0.6),
     page("/alternatives", 0.6),
-    ...ALTERNATIVES.map((a) => page(`/alternatives/${a.slug}`, 0.6)),
-    ...COMPARISONS.map((c) => page(`/compare/${c.slug}`, 0.6)),
+    ...ALTERNATIVE_PAGES.map((a) => page(`/alternatives/${a.slug}`, 0.6)),
+    ...COMPARE_PAGES.map((c) => page(`/compare/${c.slug}`, 0.6)),
     ...PLATFORM_CLIENT_PAGES.map((p) => page(`/${p.slug}`, 0.5)),
     page("/about", 0.4),
     page("/contact", 0.4),

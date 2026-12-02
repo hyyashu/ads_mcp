@@ -1,0 +1,30 @@
+---
+title: "JackOfAds vs Google's Google Ads MCP server"
+description: "Google publishes an open-source Google Ads MCP server that you run yourself, mainly for reporting. JackOfAds is hosted, changes campaigns, budgets and keywords behind approvals, and adds five more platforms."
+competitor: "googleAdsMcp"
+---
+
+**The short answer:** for reporting on your own infrastructure, Google's server is free and open source. To change campaigns, budgets and keywords without hosting anything, JackOfAds is the practical choice, and it uses the same `validate_only` check Google's server relies on.
+
+<FeatureMatrix products={["googleAdsMcp"]} />
+
+## Where JackOfAds is stronger
+
+- **Changes, not only reports.** Google's server writes assets, video uploads and labels; it cannot change campaigns, budgets or keywords. JackOfAds can, each held for approval.
+- **Nothing to host.** Paste one address into your AI app and sign in; no Google Cloud project or credentials to set up.
+- **More platforms:** Meta Ads, Search Console, GA4, Tag Manager and Bing Webmaster Tools.
+- **Higher-level tools** such as wasted spend analysis and anomaly explanations, on top of raw queries.
+
+## Where Google's server is stronger
+
+- **Open source** (Apache-2.0), so you can read and change the code.
+- **Runs on your own infrastructure**, with your own credentials.
+
+<OurPick />
+
+## Who should choose which
+
+<Choose them="googleAdsMcp" us={["You want to change campaigns, budgets and keywords, with approvals", "You do not want to host anything", "You want Meta, Search Console and GA4 too"]} other={["You mainly need Google Ads reporting", "You prefer to run open-source software yourself"]} />
+
+<Sources products={["googleAdsMcp"]} checked="2026-12-02" />
+<MoreAlternatives id="googleAdsMcp" />
