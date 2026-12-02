@@ -7,7 +7,7 @@ import { CALCULATORS } from "@/lib/site/calculators";
 export const metadata: Metadata = {
   title: "Free ad calculators: ROAS, break-even ROAS, CPC, CTR, CPA · JackOfAds",
   description: "Free calculators for paid ads: ROAS, break-even ROAS, cost per click, click-through rate, cost per acquisition and wasted ad spend. No sign-up.",
-  alternates: { canonical: "/calculators" },
+  alternates: { canonical: "/tools" },
 };
 
 export default function CalculatorsPage() {
@@ -17,7 +17,7 @@ export default function CalculatorsPage() {
       <Band>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {CALCULATORS.map((c) => (
-            <Link key={c.slug} href={`/calculators/${c.slug}`} className="grid content-start gap-3 rounded-xl border bg-surface p-6 hover:border-brand/40">
+            <Link key={c.slug} href={`/tools/${c.slug}`} className="grid content-start gap-3 rounded-xl border bg-surface p-6 hover:border-brand/40">
               <span className="inline-grid size-10 place-items-center rounded-md bg-brand-wash text-brand">
                 <CalcIcon className="size-5" />
               </span>

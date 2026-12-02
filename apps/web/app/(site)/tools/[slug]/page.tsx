@@ -18,7 +18,7 @@ const find = async ({ params }: Props) => calculatorBySlug((await params).slug);
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const c = await find(props);
   if (!c) return {};
-  return { title: `${c.title} · JackOfAds`, description: c.description, alternates: { canonical: `/calculators/${c.slug}` } };
+  return { title: `${c.title} · JackOfAds`, description: c.description, alternates: { canonical: `/tools/${c.slug}` } };
 }
 
 export default async function CalculatorPage(props: Props) {
@@ -27,7 +27,7 @@ export default async function CalculatorPage(props: Props) {
   const others = CALCULATORS.filter((o) => o.slug !== c.slug);
   const tools = c.ask.tools.map((name) => TOOLS.find((t) => t.name === name)).filter((t) => t !== undefined);
   const jsonLd = [
-    { "@context": "https://schema.org", "@type": "WebApplication", name: c.name, url: `${SITE_URL}/calculators/${c.slug}`, applicationCategory: "BusinessApplication", operatingSystem: "Any", offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, description: c.description },
+    { "@context": "https://schema.org", "@type": "WebApplication", name: c.name, url: `${SITE_URL}/tools/${c.slug}`, applicationCategory: "BusinessApplication", operatingSystem: "Any", offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, description: c.description },
     { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: c.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
   ];
   return (
@@ -81,7 +81,7 @@ export default async function CalculatorPage(props: Props) {
       <Band tone="wash" title="More calculators">
         <div className="flex flex-wrap gap-2">
           {others.map((o) => (
-            <Link key={o.slug} href={`/calculators/${o.slug}`} className="rounded-lg border bg-surface px-4 py-2 font-medium text-ink hover:text-brand">
+            <Link key={o.slug} href={`/tools/${o.slug}`} className="rounded-lg border bg-surface px-4 py-2 font-medium text-ink hover:text-brand">
               {o.name}
             </Link>
           ))}

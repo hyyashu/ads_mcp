@@ -1,5 +1,5 @@
 /**
- * The free calculators at /calculators/<slug>: inputs, the formula, and the text around them. Pure data and arithmetic,
+ * The free calculators at /tools/<slug>: inputs, the formula, and the text around them. Pure data and arithmetic,
  * shared by the server pages (text, metadata) and the client calculator (inputs, results).
  */
 
