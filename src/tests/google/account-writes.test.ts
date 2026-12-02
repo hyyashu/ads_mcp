@@ -73,7 +73,12 @@ beforeEach(() => {
   cas = [{ id: "1", name: "Purchase", status: "ENABLED", type: "WEBPAGE", category: "PURCHASE", countingType: "ONE_PER_CLICK", primaryForGoal: true, clickThroughLookbackWindowDays: "30" }];
   mutates = [];
   dropWrites = false;
+  kit.validations.length = 0;
+  kit.answerChecks(undefined);
 });
+/** Google's 400 for a request it refuses, in the shape GoogleAdsFailure takes on the REST API. */
+const refusal = (errorCode: Record<string, string>, message: string) =>
+  J({ error: { code: 400, status: "INVALID_ARGUMENT", message: "Request contains an invalid argument.", details: [{ "@type": "type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure", errors: [{ errorCode, message }] }] } }, 400);
 const run = (name: string, args: Record<string, unknown>) => kit.run(name, args);
 const approve = (id: string, by = kit.owner) => kit.approveAs(id, by);
 
@@ -121,6 +126,33 @@ describe("bulk status and removals", () => {
     expect((await approve(g.approval!.approval_id, kit.second)).status).toBe("executed");
     expect((await run("remove_ad_group", { ad_group_id: "21" })).error?.message).toContain("already removed");
     expect((await run("remove_ad_group", { ad_group_id: "99" })).error?.code).toBe("not_found");
+  });
+});
+
+describe("Google checks every change before it is queued (validate_only)", () => {
+  it("sends the exact request with validate_only when proposing, and the same request without it after approval", async () => {
+    const r = await run("update_conversion_action", { conversion_action_id: "1", click_lookback_days: 45 });
+    expect(kit.validations).toHaveLength(1);
+    expect(kit.validations[0]).toEqual({ path: `${C}/googleAds:mutate`, body: { mutateOperations: [{ conversionActionOperation: { update: { resourceName: `${C}/conversionActions/1`, clickThroughLookbackWindowDays: "45" }, updateMask: "click_through_lookback_window_days" } }], validateOnly: true } });
+    expect(mutates).toHaveLength(0); // the check never reaches the account
+    expect((await approve(r.approval!.approval_id, kit.second)).status).toBe("executed");
+    expect(mutates[0]).toEqual(kit.validations[0]!.body.mutateOperations);
+  });
+
+  it("a change Google refuses (a YouTube conversion action) is reported straight away and never queued", async () => {
+    cas.push({ id: "7459169972", name: "YouTube follow-on views", status: "ENABLED", type: "UNKNOWN", category: "DEFAULT", countingType: "MANY_PER_CLICK", primaryForGoal: true });
+    kit.answerChecks(() => refusal({ mutateError: "MUTATE_NOT_ALLOWED" }, "Mutates are not allowed for the requested resource."));
+    const r = await run("update_conversion_action", { conversion_action_id: "7459169972", status: "HIDDEN", primary_for_goal: false });
+    expect(r.approval).toBeUndefined();
+    expect(r.error).toMatchObject({ code: "invalid_argument", message: "Google refused this change when checking it, so it was not queued for approval: Mutates are not allowed for the requested resource." });
+    expect(mutates).toHaveLength(0);
+  });
+
+  it("quota and outages during the check are passed on as they are, not reported as a refusal", async () => {
+    kit.answerChecks(() => J({ error: { code: 429, status: "RESOURCE_EXHAUSTED", message: "Too many requests" } }, 429));
+    const r = await run("create_label", { name: "Busy" });
+    expect(r.error?.code).toBe("quota_exceeded");
+    expect(r.error?.message).not.toContain("refused");
   });
 });
 

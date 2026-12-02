@@ -101,6 +101,23 @@ async function readUploadState(ads: GoogleAdsClient, actionId: string, types: re
   return { conversion_action: action, conversion_customer_id: cc };
 }
 
+/** Sends the upload with validate_only. Returns what Google says about the rows it would reject, or null when every row passes. */
+async function validateUpload(ads: GoogleAdsClient, method: "uploadCallConversions" | "uploadConversionAdjustments", body: Row, rowsField: string[]): Promise<string | null> {
+  try {
+    const res = await ads.upload<{ partialFailureError?: unknown }>(method, body, { validateOnly: true });
+    if (!res.partialFailureError) return null;
+    const { byIndex, other } = parsePartialFailure(res.partialFailureError, rowsField);
+    const rows = [...byIndex.entries()].sort(([a], [b]) => a - b).map(([i, errs]) => `row ${i} (0-based): ${errs.map((e) => e.message || e.error_code).join("; ")}`);
+    const all = [...rows, ...other];
+    return all.length ? `${all.slice(0, 5).join(" | ")}${all.length > 5 ? ` | and ${all.length - 5} more` : ""}` : "Google reported a problem without details";
+  } catch (e) {
+    if (e instanceof ToolError && (e.code === "invalid_argument" || e.code === "not_found" || e.code === "platform_permission_denied")) {
+      throw new ToolError(e.code, `Google refused this upload when checking it, so it was not queued for approval: ${e.message}`, e.opts);
+    }
+    throw e;
+  }
+}
+
 /** Every upload input has conversion_action_id (the generic input type does not say so). */
 const actionIdOf = (a: unknown) => (a as { conversion_action_id: string }).conversion_action_id;
 
@@ -139,6 +156,10 @@ function uploadTool<I extends z.ZodObject>(o: {
       const ref = { resource: "conversion_action", id: s.conversion_action.id, name: s.conversion_action.name };
       // Uploaded conversions feed reporting and Smart Bidding, so the change set marks them as affecting spend (high impact).
       const changes: Change[] = [{ ...ref, field: o.field, before: null, after: `${o.count(a)} row(s)`, unit: "text", effect: "increase_spend" }];
+      // Google checks the exact upload (validate_only) and changes nothing. Rows it would reject are reported now, so a person
+      // is never asked to approve rows that cannot be imported.
+      const checked = await validateUpload(ads, o.method, { [o.bodyKey]: o.rows(a, `customers/${ads.customerId}/conversionActions/${s.conversion_action.id}`), partialFailure: true }, o.rowsField);
+      if (checked) throw new ToolError("invalid_argument", `Google refused some rows when checking this upload, so it was not queued for approval: ${checked}. Fix or remove those rows and request it again.`);
       return { summary: `${o.describe(a, s)} Google imports the valid rows and rejects the invalid ones individually; the result cannot be read back right away.`, snapshot: s, changes };
     },
     verify: async () => ({ outcome: "indeterminate", detail: "Uploaded conversions cannot be read back through the Google Ads API right away. Check offline data diagnostics in Google Ads (Goals > Uploads) before uploading again; rows with an order_id are deduplicated by Google." }),

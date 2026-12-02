@@ -4,6 +4,7 @@ import { ToolError } from "../../../mcp/errors";
 import type { GoogleAdsClient } from "../client";
 import { Gaql, fromMicros, lit, num, pick } from "../gaql";
 import { Money, accountId, dateClause, dateFields, datesMsg, datesOk, googleRead, googleWrite, idSchema as id, keywordItem as kwItem, keywordKey as keyOf, ratio, requireParent as requireParentOf, round, sortedUnique as sortedKeys, splitNewKeywords, str, toMicros } from "./common";
+import { checkWithGoogle } from "./write-kit";
 
 // Verified against the v26 reference (2026-11-02): KeywordInfo.text is at most 80 characters and 10 words; match types are
 // BROAD, PHRASE, EXACT; criterion keyword/negative/ad_group/campaign are immutable (change text = remove + re-add);
@@ -67,19 +68,8 @@ const parentResource = (cid: string, s: Scope) => `customers/${cid}/${s.level ==
 type Item = { text: string; match_type: string; cpc_bid?: number };
 const splitNew = splitNewKeywords;
 
-async function planAdd(ads: GoogleAdsClient, s: Scope, items: Item[], label: string) {
-  await requireParent(ads, s);
-  const { toAdd, skipped } = splitNew(items, await listCriteria(ads, s));
-  if (!toAdd.length) throw new ToolError("invalid_argument", "All of these keywords already exist, so nothing would change.");
-  const list = toAdd.slice(0, 10).map((k) => `${k.text} [${k.match_type}]`).join(", ");
-  return { summary: `Add ${toAdd.length} ${label} to ${s.level === "ad_group" ? "ad group" : "campaign"} ${s.id}: ${list}${toAdd.length > 10 ? `, +${toAdd.length - 10} more` : ""}${skipped.length ? ` (${skipped.length} already exist and are skipped)` : ""}`, snapshot: { scope: s, skipped } };
-}
-
-async function execAdd(ads: GoogleAdsClient, s: Scope, items: Item[], snapshot: unknown) {
-  const snap = snapshot as { skipped: string[] };
-  const { toAdd, skipped } = splitNew(items, await listCriteria(ads, s));
-  if (JSON.stringify(skipped) !== JSON.stringify(snap.skipped)) throw new ToolError("conflict", "The keywords in this scope changed since this was requested.");
-  const ops = toAdd.map((k) => ({
+const addOps = (ads: GoogleAdsClient, s: Scope, toAdd: Item[]) =>
+  toAdd.map((k) => ({
     create: {
       [s.level === "ad_group" ? "adGroup" : "campaign"]: parentResource(ads.customerId, s),
       negative: s.negative,
@@ -88,7 +78,21 @@ async function execAdd(ads: GoogleAdsClient, s: Scope, items: Item[], snapshot: 
       ...(k.cpc_bid !== undefined && !s.negative ? { cpcBidMicros: String(toMicros(k.cpc_bid)) } : {}),
     },
   }));
-  await ads.mutate(service(s), ops);
+
+async function planAdd(ads: GoogleAdsClient, s: Scope, items: Item[], label: string) {
+  await requireParent(ads, s);
+  const { toAdd, skipped } = splitNew(items, await listCriteria(ads, s));
+  if (!toAdd.length) throw new ToolError("invalid_argument", "All of these keywords already exist, so nothing would change.");
+  await checkWithGoogle(ads, { mutate: { service: service(s), operations: addOps(ads, s, toAdd) } });
+  const list = toAdd.slice(0, 10).map((k) => `${k.text} [${k.match_type}]`).join(", ");
+  return { summary: `Add ${toAdd.length} ${label} to ${s.level === "ad_group" ? "ad group" : "campaign"} ${s.id}: ${list}${toAdd.length > 10 ? `, +${toAdd.length - 10} more` : ""}${skipped.length ? ` (${skipped.length} already exist and are skipped)` : ""}`, snapshot: { scope: s, skipped } };
+}
+
+async function execAdd(ads: GoogleAdsClient, s: Scope, items: Item[], snapshot: unknown) {
+  const snap = snapshot as { skipped: string[] };
+  const { toAdd, skipped } = splitNew(items, await listCriteria(ads, s));
+  if (JSON.stringify(skipped) !== JSON.stringify(snap.skipped)) throw new ToolError("conflict", "The keywords in this scope changed since this was requested.");
+  await ads.mutate(service(s), addOps(ads, s, toAdd));
   const after = await listCriteria(ads, s);
   const byKey = new Map(after.map((c) => [keyOf(c.text, c.matchType), c]));
   const missing = toAdd.filter((k) => !byKey.has(keyOf(k.text, k.match_type)));
@@ -114,12 +118,15 @@ async function verifyAdd(ads: GoogleAdsClient, s: Scope, items: Item[], snapshot
 }
 
 // ------------------------------------------------------------------------------------------------ shared remove logic
+const removeOps = (ads: GoogleAdsClient, s: Scope, ids: string[]) => ids.map((i) => ({ remove: critResource(ads.customerId, s, i) }));
+
 async function planRemove(ads: GoogleAdsClient, s: Scope, ids: string[], label: string) {
   await requireParent(ads, s);
   const unique = sortedKeys(ids);
   const have = new Map((await listCriteria(ads, s, unique)).map((c) => [c.id, c]));
   const missing = unique.filter((i) => !have.has(i));
   if (missing.length) throw new ToolError("invalid_argument", `Not found in this ${s.level === "ad_group" ? "ad group" : "campaign"} (or not a ${label}): ${missing.slice(0, 10).join(", ")}`);
+  await checkWithGoogle(ads, { mutate: { service: service(s), operations: removeOps(ads, s, unique) } });
   const names = unique.slice(0, 10).map((i) => `${have.get(i)!.text} [${have.get(i)!.matchType}]`).join(", ");
   return { summary: `Permanently remove ${unique.length} ${label}${unique.length === 1 ? "" : "s"} from ${s.level === "ad_group" ? "ad group" : "campaign"} ${s.id}: ${names}${unique.length > 10 ? `, +${unique.length - 10} more` : ""}. Removed keywords cannot be restored; they must be added again.`, snapshot: { scope: s, ids: unique } };
 }
@@ -129,7 +136,7 @@ async function execRemove(ads: GoogleAdsClient, s: Scope, ids: string[], snapsho
   const unique = sortedKeys(ids);
   const have = new Set((await listCriteria(ads, s, unique)).map((c) => c.id));
   if (JSON.stringify(unique) !== JSON.stringify(snap.ids) || unique.some((i) => !have.has(i))) throw new ToolError("conflict", "The keywords changed since this was requested.");
-  await ads.mutate(service(s), unique.map((i) => ({ remove: critResource(ads.customerId, s, i) })));
+  await ads.mutate(service(s), removeOps(ads, s, unique));
   const after = new Set((await listCriteria(ads, s, unique)).map((c) => c.id));
   const still = unique.filter((i) => after.has(i));
   if (still.length) throw new ToolError("unknown_outcome", `Google accepted the request but ${still.length} keyword(s) are still present.`);
@@ -161,6 +168,14 @@ export const addKeywords = googleWrite({
 });
 
 // ---------------------------------------------------------------------------------------------------- update_keyword
+function keywordUpdateOp(ads: GoogleAdsClient, a: { ad_group_id: string; criterion_id: string; status?: string; cpc_bid?: number }) {
+  const update: Record<string, unknown> = { resourceName: critResource(ads.customerId, { level: "ad_group", id: a.ad_group_id, negative: false }, a.criterion_id) };
+  const mask: string[] = [];
+  if (a.status !== undefined) (update.status = a.status), mask.push("status");
+  if (a.cpc_bid !== undefined) (update.cpcBidMicros = String(toMicros(a.cpc_bid))), mask.push("cpc_bid_micros");
+  return { update, updateMask: mask.join(",") };
+}
+
 export const updateKeyword = googleWrite({
   name: "update_keyword",
   title: "Update keyword",
@@ -182,6 +197,7 @@ export const updateKeyword = googleWrite({
       ...(a.status !== undefined && a.status !== c.status ? [statusChange(ref, c.status, a.status)] : []),
       ...(a.cpc_bid !== undefined && toMicros(a.cpc_bid) !== c.cpcMicros ? [moneyChange(ref, "cpc_bid", c.cpcMicros, toMicros(a.cpc_bid))] : []),
     ];
+    await checkWithGoogle(ctx.services.ads, { mutate: { service: "adGroupCriteria", operations: [keywordUpdateOp(ctx.services.ads, a)] } });
     return { summary: `Keyword "${c.text}" [${c.matchType}] in ad group ${a.ad_group_id}: ${parts.join("; ")}`, snapshot: { status: c.status, cpc: c.cpcMicros }, changes };
   },
   verify: async (a, ctx, run) => {
@@ -196,11 +212,7 @@ export const updateKeyword = googleWrite({
     const cur = (await listCriteria(ctx.services.ads, s, [a.criterion_id])).find((x) => x.id === a.criterion_id);
     const b = run.snapshot as { status: string; cpc: number | null };
     if (!cur || cur.status !== b.status || cur.cpcMicros !== b.cpc) throw new ToolError("conflict", "The keyword changed since this was requested.");
-    const update: Record<string, unknown> = { resourceName: critResource(ctx.services.ads.customerId, s, a.criterion_id) };
-    const mask: string[] = [];
-    if (a.status !== undefined) (update.status = a.status), mask.push("status");
-    if (a.cpc_bid !== undefined) (update.cpcBidMicros = String(toMicros(a.cpc_bid))), mask.push("cpc_bid_micros");
-    await ctx.services.ads.mutate("adGroupCriteria", [{ update, updateMask: mask.join(",") }]);
+    await ctx.services.ads.mutate("adGroupCriteria", [keywordUpdateOp(ctx.services.ads, a)]);
     const after = (await listCriteria(ctx.services.ads, s, [a.criterion_id])).find((x) => x.id === a.criterion_id);
     if (!after || (a.status !== undefined && after.status !== a.status) || (a.cpc_bid !== undefined && after.cpcMicros !== toMicros(a.cpc_bid))) throw new ToolError("unknown_outcome", "Google accepted the request but the keyword does not read back as requested.");
     return { criterion_id: after.id, text: after.text, match_type: after.matchType, status: after.status, cpc_bid: after.cpcMicros === null ? null : fromMicros(after.cpcMicros) };
@@ -223,6 +235,8 @@ export const removeKeywords = googleWrite({
 });
 
 // ------------------------------------------------------------------------------------------ bulk_update_keyword_status
+const statusOps = (ads: GoogleAdsClient, s: Scope, ids: string[], status: string) => ids.map((i) => ({ update: { resourceName: critResource(ads.customerId, s, i), status }, updateMask: "status" }));
+
 export const bulkUpdateKeywordStatus = googleWrite({
   name: "bulk_update_keyword_status",
   title: "Pause or enable keywords in bulk",
@@ -239,6 +253,7 @@ export const bulkUpdateKeywordStatus = googleWrite({
     if (missing.length) throw new ToolError("invalid_argument", `Not found in this ad group (or not a keyword): ${missing.slice(0, 10).join(", ")}`);
     const changing = ids.filter((i) => have.get(i)!.status !== a.status);
     if (!changing.length) throw new ToolError("invalid_argument", `All of these keywords are already ${a.status.toLowerCase()}.`);
+    await checkWithGoogle(ctx.services.ads, { mutate: { service: "adGroupCriteria", operations: statusOps(ctx.services.ads, s, changing, a.status) } });
     return { summary: `Set ${changing.length} keyword(s) in ad group ${a.ad_group_id} to ${a.status}${changing.length < ids.length ? ` (${ids.length - changing.length} already ${a.status.toLowerCase()})` : ""}: ${changing.slice(0, 10).map((i) => have.get(i)!.text).join(", ")}${changing.length > 10 ? ", …" : ""}`, snapshot: { changing }, changes: changing.map((i) => statusChange({ resource: "keyword", id: `${a.ad_group_id}~${i}`, name: have.get(i)!.text }, have.get(i)!.status, a.status)) };
   },
   verify: async (a, ctx, run) => {
@@ -254,7 +269,7 @@ export const bulkUpdateKeywordStatus = googleWrite({
     const now = new Map((await listCriteria(ctx.services.ads, s, a.criterion_ids)).map((c) => [c.id, c.status]));
     const still = sortedKeys(a.criterion_ids).filter((i) => now.get(i) !== a.status);
     if (JSON.stringify(still) !== JSON.stringify(changing)) throw new ToolError("conflict", "The keywords changed since this was requested.");
-    await ctx.services.ads.mutate("adGroupCriteria", changing.map((i) => ({ update: { resourceName: critResource(ctx.services.ads.customerId, s, i), status: a.status }, updateMask: "status" })));
+    await ctx.services.ads.mutate("adGroupCriteria", statusOps(ctx.services.ads, s, changing, a.status));
     const after = new Map((await listCriteria(ctx.services.ads, s, changing)).map((c) => [c.id, c.status]));
     if (changing.some((i) => after.get(i) !== a.status)) throw new ToolError("unknown_outcome", "Google accepted the request but some keywords do not read back as requested.");
     return { updated: changing.length, criterion_ids: changing, status: a.status };

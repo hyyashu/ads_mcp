@@ -5,6 +5,7 @@ import { ymdSchema } from "../../core/report-math";
 import type { GoogleAdsClient } from "../client";
 import { Gaql, fromMicros, lit, num, pick } from "../gaql";
 import { Money, accountId, campaignIds, googleRead, googleWrite, idSchema as id, optMoney, str, toMicros } from "./common";
+import { checkWithGoogle } from "./write-kit";
 
 const dateOnly = ymdSchema("YYYY-MM-DD");
 
@@ -55,6 +56,15 @@ export const getCampaignDates = googleRead({
 });
 
 // --------------------------------------------------------------------------------------- update_campaign_dates
+function datesOp(resourceName: string, a: { start_date?: string; end_date?: string; clear_end_date: boolean }) {
+  const update: Record<string, unknown> = { resourceName };
+  const mask: string[] = [];
+  if (a.start_date) (update.startDateTime = startOf(a.start_date)), mask.push("start_date_time");
+  if (a.end_date) (update.endDateTime = endOf(a.end_date)), mask.push("end_date_time");
+  if (a.clear_end_date) mask.push("end_date_time"); // in the mask but absent from the body: cleared
+  return { update, updateMask: mask.join(",") };
+}
+
 export const updateCampaignDates = googleWrite({
   name: "update_campaign_dates",
   title: "Update campaign dates",
@@ -68,6 +78,7 @@ export const updateCampaignDates = googleWrite({
     const newEnd = a.clear_end_date ? null : a.end_date ? endOf(a.end_date) : c.end;
     if (newStart && newEnd && newStart > newEnd) throw new ToolError("invalid_argument", "The end would be before the start.");
     if (newStart === c.start && newEnd === c.end) throw new ToolError("invalid_argument", "The campaign already has these dates.");
+    await checkWithGoogle(ctx.services.ads, { mutate: { service: "campaigns", operations: [datesOp(c.resourceName, a)] } });
     return { summary: `Campaign "${c.name ?? a.campaign_id}": start ${c.start ?? "none"} -> ${newStart ?? "none"}; end ${c.end ?? "none (indefinite)"} -> ${newEnd ?? "none (indefinite)"}`, snapshot: { start: c.start, end: c.end } };
   },
   verify: async (a, ctx, run) => {
@@ -82,12 +93,7 @@ export const updateCampaignDates = googleWrite({
     const c = await campaign(ctx.services.ads, a.campaign_id);
     const before = run.snapshot as { start: string | null; end: string | null };
     if (c.start !== before.start || c.end !== before.end) throw new ToolError("conflict", "The campaign dates changed since this was requested.");
-    const update: Record<string, unknown> = { resourceName: c.resourceName };
-    const mask: string[] = [];
-    if (a.start_date) (update.startDateTime = startOf(a.start_date)), mask.push("start_date_time");
-    if (a.end_date) (update.endDateTime = endOf(a.end_date)), mask.push("end_date_time");
-    if (a.clear_end_date) mask.push("end_date_time"); // in the mask but absent from the body: cleared
-    await ctx.services.ads.mutate("campaigns", [{ update, updateMask: mask.join(",") }]);
+    await ctx.services.ads.mutate("campaigns", [datesOp(c.resourceName, a)]);
     const after = await campaign(ctx.services.ads, a.campaign_id);
     const wantStart = a.start_date ? startOf(a.start_date) : before.start;
     const wantEnd = a.clear_end_date ? null : a.end_date ? endOf(a.end_date) : before.end;
@@ -97,6 +103,13 @@ export const updateCampaignDates = googleWrite({
 });
 
 // ------------------------------------------------------------------------------------------- update_campaign
+function campaignOps(c: { resourceName: string; name: string | null; budgetResource: string | null }, a: { name?: string; daily_budget?: number }) {
+  const ops: Record<string, unknown>[] = [];
+  if (a.name !== undefined && a.name !== c.name) ops.push({ campaignOperation: { update: { resourceName: c.resourceName, name: a.name }, updateMask: "name" } });
+  if (a.daily_budget !== undefined && c.budgetResource) ops.push({ campaignBudgetOperation: { update: { resourceName: c.budgetResource, amountMicros: String(toMicros(a.daily_budget)) }, updateMask: "amount_micros" } });
+  return ops;
+}
+
 export const updateCampaign = googleWrite({
   name: "update_campaign",
   title: "Update campaign",
@@ -119,6 +132,7 @@ export const updateCampaign = googleWrite({
       ...(a.name !== undefined && a.name !== c.name ? [textChange(ref, "name", c.name, a.name)] : []),
       ...(a.daily_budget !== undefined && toMicros(a.daily_budget) !== toMicros(c.budget ?? 0) ? [moneyChange(ref, "daily_budget", c.budget === null ? null : toMicros(c.budget), toMicros(a.daily_budget))] : []),
     ];
+    await checkWithGoogle(ctx.services.ads, { ops: campaignOps(c, a) });
     return { summary: `Campaign ${a.campaign_id}: ${parts.join("; ")}`, snapshot: { name: c.name, budget: c.budget }, changes };
   },
   verify: async (a, ctx, run) => {
@@ -135,10 +149,7 @@ export const updateCampaign = googleWrite({
     const c = await campaign(ctx.services.ads, a.campaign_id);
     const before = run.snapshot as { name: string | null; budget: number | null };
     if (c.name !== before.name || c.budget !== before.budget) throw new ToolError("conflict", "The campaign changed since this was requested.");
-    const ops: Record<string, unknown>[] = [];
-    if (a.name !== undefined && a.name !== c.name) ops.push({ campaignOperation: { update: { resourceName: c.resourceName, name: a.name }, updateMask: "name" } });
-    if (a.daily_budget !== undefined && c.budgetResource) ops.push({ campaignBudgetOperation: { update: { resourceName: c.budgetResource, amountMicros: String(toMicros(a.daily_budget)) }, updateMask: "amount_micros" } });
-    await ctx.services.ads.mutateBatch(ops); // one atomic request: both changes or neither
+    await ctx.services.ads.mutateBatch(campaignOps(c, a)); // one atomic request: both changes or neither
     const after = await campaign(ctx.services.ads, a.campaign_id);
     const ok = (a.name === undefined || after.name === a.name) && (a.daily_budget === undefined || (after.budget !== null && toMicros(after.budget) === toMicros(a.daily_budget)));
     if (!ok) throw new ToolError("unknown_outcome", "Google accepted the request but the campaign does not read back as requested.");
@@ -177,6 +188,15 @@ export const getAdGroupSettings = googleRead({
   },
 });
 
+function adGroupOp(resourceName: string, a: { name?: string; cpc_bid?: number; target_cpa?: number }) {
+  const update: Record<string, unknown> = { resourceName };
+  const mask: string[] = [];
+  if (a.name !== undefined) (update.name = a.name), mask.push("name");
+  if (a.cpc_bid !== undefined) (update.cpcBidMicros = String(toMicros(a.cpc_bid))), mask.push("cpc_bid_micros");
+  if (a.target_cpa !== undefined) (update.targetCpaMicros = String(toMicros(a.target_cpa))), mask.push("target_cpa_micros");
+  return { update, updateMask: mask.join(",") };
+}
+
 export const updateAdGroupSettings = googleWrite({
   name: "update_ad_group_settings",
   title: "Update ad group settings",
@@ -198,6 +218,7 @@ export const updateAdGroupSettings = googleWrite({
       // A higher target CPA lets automated bidding pay more per conversion, so it counts as a spend increase.
       ...(a.target_cpa !== undefined && toMicros(a.target_cpa) !== g.targetCpaMicros ? [moneyChange(ref, "target_cpa", g.targetCpaMicros, toMicros(a.target_cpa))] : []),
     ];
+    await checkWithGoogle(ctx.services.ads, { mutate: { service: "adGroups", operations: [adGroupOp(g.resourceName, a)] } });
     return { summary: `Ad group "${g.name ?? a.ad_group_id}": ${parts.join("; ")}`, snapshot: { name: g.name, cpc: g.cpcMicros, cpa: g.targetCpaMicros }, changes };
   },
   verify: async (a, ctx, run) => {
@@ -211,12 +232,7 @@ export const updateAdGroupSettings = googleWrite({
     const g = await adGroup(ctx.services.ads, a.ad_group_id);
     const b = run.snapshot as { name: string | null; cpc: number | null; cpa: number | null };
     if (g.name !== b.name || g.cpcMicros !== b.cpc || g.targetCpaMicros !== b.cpa) throw new ToolError("conflict", "The ad group changed since this was requested.");
-    const update: Record<string, unknown> = { resourceName: g.resourceName };
-    const mask: string[] = [];
-    if (a.name !== undefined) (update.name = a.name), mask.push("name");
-    if (a.cpc_bid !== undefined) (update.cpcBidMicros = String(toMicros(a.cpc_bid))), mask.push("cpc_bid_micros");
-    if (a.target_cpa !== undefined) (update.targetCpaMicros = String(toMicros(a.target_cpa))), mask.push("target_cpa_micros");
-    await ctx.services.ads.mutate("adGroups", [{ update, updateMask: mask.join(",") }]);
+    await ctx.services.ads.mutate("adGroups", [adGroupOp(g.resourceName, a)]);
     const after = await adGroup(ctx.services.ads, a.ad_group_id);
     const ok = (a.name === undefined || after.name === a.name) && (a.cpc_bid === undefined || after.cpcMicros === toMicros(a.cpc_bid)) && (a.target_cpa === undefined || after.targetCpaMicros === toMicros(a.target_cpa));
     if (!ok) throw new ToolError("unknown_outcome", "Google accepted the request but the ad group does not read back as requested.");

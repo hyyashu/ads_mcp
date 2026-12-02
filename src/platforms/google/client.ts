@@ -79,8 +79,9 @@ export class GoogleAdsClient {
    * "customers/{customer}/experiments/{id}:scheduleExperiment".
    * Counted and never retried, exactly like mutate().
    */
-  async sendRpc<T = Row>(path: string, body: Row): Promise<T> {
+  async sendRpc<T = Row>(path: string, body: Row, opts: { validateOnly?: boolean } = {}): Promise<T> {
     const p = path.replace("{customer}", this.o.customerId);
+    if (opts.validateOnly && !canValidateRpc(p)) throw new ToolError("internal", "this rpc has no validate_only");
     // Service methods (create, remove, update; RecommendationService apply and dismiss); the services whose Mutate takes a single
     // `operation`; and resource-level methods only where listed: ExperimentService schedules, ends and promotes one, CustomerService creates a client under this manager account.
     const service = `[A-Za-z]+:(create|remove|update|apply|dismiss)|(customerUserAccesses|customerUserAccessInvitations|customerClientLinks):mutate`;
@@ -88,19 +89,19 @@ export class GoogleAdsClient {
     if (!new RegExp(`^customers/${this.o.customerId}(/(${service}|${onResource})|:createCustomerClient)$`).test(p)) throw new ToolError("internal", "invalid mutating rpc path");
     const base = await this.base();
     this.assertNotAborted();
-    this.sent++;
-    return this.o.http.call<T>({ ...base, path: p, body, idempotent: false });
+    if (!opts.validateOnly) this.sent++;
+    return this.o.http.call<T>({ ...base, path: p, body: opts.validateOnly ? { ...body, validateOnly: true } : body, idempotent: !!opts.validateOnly });
   }
 
   /**
    * Sends a conversion upload (ConversionUploadService / ConversionAdjustmentUploadService), e.g.
    * POST customers/{id}:uploadCallConversions. Counted and never retried, exactly like mutate().
    */
-  async upload<T = Row>(method: "uploadCallConversions" | "uploadConversionAdjustments", body: Row): Promise<T> {
+  async upload<T = Row>(method: "uploadCallConversions" | "uploadConversionAdjustments", body: Row, opts: { validateOnly?: boolean } = {}): Promise<T> {
     const base = await this.base();
     this.assertNotAborted();
-    this.sent++;
-    return this.o.http.call<T>({ ...base, path: `customers/${this.o.customerId}:${method}`, body, idempotent: false });
+    if (!opts.validateOnly) this.sent++;
+    return this.o.http.call<T>({ ...base, path: `customers/${this.o.customerId}:${method}`, body: opts.validateOnly ? { ...body, validateOnly: true } : body, idempotent: !!opts.validateOnly });
   }
 
   /**
@@ -161,4 +162,15 @@ export class GoogleAdsClient {
     });
     return { mutateOperationResponses: res.mutateOperationResponses ?? [] };
   }
+}
+
+/**
+ * Mutating RPCs whose request has validate_only (Google Ads v26 reference): CustomerService.CreateCustomerClient,
+ * CustomerClientLinkService, ProductLinkService.RemoveProductLink and ExperimentService's schedule, end and promote.
+ * CustomerUserAccessService, CustomerUserAccessInvitationService, ProductLinkService.CreateProductLink,
+ * ProductLinkInvitationService and RecommendationService apply / dismiss have none: those changes cannot be checked
+ * with Google before they are approved.
+ */
+export function canValidateRpc(path: string): boolean {
+  return /(:createCustomerClient|\/customerClientLinks:mutate|\/productLinks:remove|\/experiments\/\d{1,20}:(scheduleExperiment|endExperiment|promoteExperiment))$/.test(path);
 }

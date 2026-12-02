@@ -65,7 +65,7 @@ const fake: FetchLike = async (url, init) => {
 let kit: GoogleHarness;
 let owner: string, d: PipelineDeps;
 beforeAll(async () => {
-  kit = await googleHarness("AC", fake);
+  kit = await googleHarness("AC", fake, { validate: "fake" });
   ({ owner } = kit);
   d = kit.deps;
 });

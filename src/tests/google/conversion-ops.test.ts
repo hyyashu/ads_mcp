@@ -83,6 +83,22 @@ describe("upload_call_conversions", () => {
     expect(done.result).toMatchObject({ sent: 2, accepted: 2, failed: [], job_id: null, confirmed_by_reread: false });
   });
 
+  it("Google checks the upload when it is proposed; rows it would reject are reported and nothing is queued", async () => {
+    kit.validations.length = 0;
+    kit.answerChecks((v) => J(partial(v.body.conversions, { 1: "UNPARSEABLE_CALLERS_PHONE_NUMBER" })));
+    try {
+      const r = await kit.run("upload_call_conversions", { conversion_action_id: "72", conversions: [call(), call({ caller_id: "+447700900123" })], ad_user_data_consent: "GRANTED" });
+      expect(kit.validations).toHaveLength(1);
+      expect(kit.validations[0]).toMatchObject({ path: `${C}:uploadCallConversions`, body: { partialFailure: true, validateOnly: true } });
+      expect(kit.validations[0]!.body.conversions).toHaveLength(2);
+      expect(r.approval).toBeUndefined();
+      expect(r.error?.message).toBe("Google refused some rows when checking this upload, so it was not queued for approval: row 1 (0-based): row 1: UNPARSEABLE_CALLERS_PHONE_NUMBER. Fix or remove those rows and request it again.");
+      expect(uploads).toHaveLength(0);
+    } finally {
+      kit.answerChecks(undefined);
+    }
+  });
+
   it("validates caller ids, consent, times and repeated calls, and checks the action type", async () => {
     const base = { conversion_action_id: "72", ad_user_data_consent: "GRANTED" };
     expect((await err("upload_call_conversions", { ...base, conversions: [call({ caller_id: "6502531234" })] }))?.code).toBe("invalid_argument");

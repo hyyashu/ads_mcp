@@ -3,6 +3,7 @@ import { ToolError } from "../../../mcp/errors";
 import type { GoogleAdsClient } from "../client";
 import { Gaql, lit, num, pick } from "../gaql";
 import { accountId, googleRead, googleWrite, idSchema as id, keywordItem as kwItem, keywordKey as keyOf, splitNewKeywords as newOnly, str } from "./common";
+import { checkWithGoogle } from "./write-kit";
 
 // v26 references (checked 2026-11-02): SharedSet.name is unique among active shared sets of the same type and 1-255 UTF-8
 // bytes; type is immutable; member_count and reference_count are output only. SharedCriterion supports create and remove
@@ -41,6 +42,16 @@ export async function attachedCampaigns(ads: GoogleAdsClient, setId: string) {
 }
 
 // ---------------------------------------------------------------------------------- create_negative_keyword_list
+function createListOps(ads: GoogleAdsClient, name: string, kws: { text: string; match_type: string }[]) {
+  const temp = `customers/${ads.customerId}/sharedSets/-1`;
+  return [
+    { sharedSetOperation: { create: { resourceName: temp, name, type: "NEGATIVE_KEYWORDS" } } },
+    ...kws.map((k) => ({ sharedCriterionOperation: { create: { sharedSet: temp, keyword: { text: k.text.trim(), matchType: k.match_type } } } })),
+  ];
+}
+const listKeywordOps = (ads: GoogleAdsClient, setId: string, kws: { text: string; match_type: string }[]) => kws.map((k) => ({ create: { sharedSet: `customers/${ads.customerId}/sharedSets/${setId}`, keyword: { text: k.text.trim(), matchType: k.match_type } } }));
+const linkOps = (ads: GoogleAdsClient, campaignId: string, setId: string) => [{ create: { campaign: `customers/${ads.customerId}/campaigns/${campaignId}`, sharedSet: `customers/${ads.customerId}/sharedSets/${setId}` } }];
+
 export const createNegativeKeywordList = googleWrite({
   name: "create_negative_keyword_list",
   title: "Create negative keyword list",
@@ -52,6 +63,7 @@ export const createNegativeKeywordList = googleWrite({
     const dup = (await activeLists(ctx.services.ads)).find((l) => l.name.toLowerCase() === a.name.toLowerCase());
     if (dup) throw new ToolError("invalid_argument", `A negative keyword list named "${dup.name}" already exists (id ${dup.id}). Names must be unique.`);
     const kws = newOnly(a.keywords, []).toAdd;
+    await checkWithGoogle(ctx.services.ads, { ops: createListOps(ctx.services.ads, a.name, kws) });
     return { summary: `Create negative keyword list "${a.name}" with ${kws.length} keyword(s)${kws.length ? `: ${kws.slice(0, 10).map((k) => `${k.text} [${k.match_type}]`).join(", ")}${kws.length > 10 ? ", …" : ""}` : ""}. It is not attached to any campaign yet.`, snapshot: { name: a.name } };
   },
   verify: async (a, ctx) => {
@@ -64,11 +76,7 @@ export const createNegativeKeywordList = googleWrite({
     const ads = ctx.services.ads;
     if ((await activeLists(ads)).some((l) => l.name.toLowerCase() === a.name.toLowerCase())) throw new ToolError("conflict", "A list with this name now exists.");
     const kws = newOnly(a.keywords, []).toAdd;
-    const temp = `customers/${ads.customerId}/sharedSets/-1`;
-    await ads.mutateBatch([
-      { sharedSetOperation: { create: { resourceName: temp, name: a.name, type: "NEGATIVE_KEYWORDS" } } },
-      ...kws.map((k) => ({ sharedCriterionOperation: { create: { sharedSet: temp, keyword: { text: k.text.trim(), matchType: k.match_type } } } })),
-    ]);
+    await ads.mutateBatch(createListOps(ads, a.name, kws));
     const made = (await activeLists(ads)).find((l) => l.name.toLowerCase() === a.name.toLowerCase());
     if (!made) throw new ToolError("unknown_outcome", "Google accepted the request but the list does not read back.");
     const got = await members(ads, made.id);
@@ -89,6 +97,7 @@ export const addNegativeKeywordsToList = googleWrite({
     const l = await requireList(ctx.services.ads, a.shared_set_id);
     const { toAdd, skipped } = newOnly(a.keywords, await members(ctx.services.ads, a.shared_set_id));
     if (!toAdd.length) throw new ToolError("invalid_argument", "All of these keywords are already in the list, so nothing would change.");
+    await checkWithGoogle(ctx.services.ads, { mutate: { service: "sharedCriteria", operations: listKeywordOps(ctx.services.ads, a.shared_set_id, toAdd) } });
     const refs = l.referenceCount ?? 0;
     return { summary: `Add ${toAdd.length} negative keyword(s) to list "${l.name}": ${toAdd.slice(0, 10).map((k) => `${k.text} [${k.match_type}]`).join(", ")}${toAdd.length > 10 ? ", …" : ""}. The list is used by ${refs} campaign(s)${skipped.length ? `; ${skipped.length} already present and skipped` : ""}.`, snapshot: { skipped, refs } };
   },
@@ -105,7 +114,7 @@ export const addNegativeKeywordsToList = googleWrite({
     const snap = run.snapshot as { skipped: string[]; refs: number };
     const { toAdd, skipped } = newOnly(a.keywords, await members(ads, a.shared_set_id));
     if (JSON.stringify(skipped) !== JSON.stringify(snap.skipped) || (l.referenceCount ?? 0) !== snap.refs) throw new ToolError("conflict", "The list changed since this was requested.");
-    await ads.mutate("sharedCriteria", toAdd.map((k) => ({ create: { sharedSet: `customers/${ads.customerId}/sharedSets/${a.shared_set_id}`, keyword: { text: k.text.trim(), matchType: k.match_type } } })));
+    await ads.mutate("sharedCriteria", listKeywordOps(ads, a.shared_set_id, toAdd));
     const have = new Set((await members(ads, a.shared_set_id)).map((m) => keyOf(m.text, m.matchType)));
     if (toAdd.some((k) => !have.has(keyOf(k.text, k.match_type)))) throw new ToolError("unknown_outcome", "Google accepted the request but some keywords do not read back.");
     return { added: toAdd.length, skipped_existing: skipped.length, campaigns_affected: snap.refs };
@@ -133,6 +142,7 @@ export const linkNegativeKeywordList = googleWrite({
     const c = await campaignInfo(ads, a.campaign_id);
     const l = await requireList(ads, a.shared_set_id);
     if (await isAttached(ads, a.campaign_id, a.shared_set_id)) throw new ToolError("invalid_argument", "This list is already attached to the campaign.");
+    await checkWithGoogle(ads, { mutate: { service: "campaignSharedSets", operations: linkOps(ads, a.campaign_id, a.shared_set_id) } });
     return { summary: `Attach negative keyword list "${l.name}" (${l.memberCount ?? "?"} keywords) to campaign "${c.name ?? a.campaign_id}"`, snapshot: { attached: false, members: l.memberCount } };
   },
   verify: async (a, ctx) => ((await isAttached(ctx.services.ads, a.campaign_id, a.shared_set_id)) ? { outcome: "applied" } : { outcome: "not_applied" }),
@@ -140,7 +150,7 @@ export const linkNegativeKeywordList = googleWrite({
     const ads = ctx.services.ads;
     const l = await requireList(ads, a.shared_set_id);
     if ((await isAttached(ads, a.campaign_id, a.shared_set_id)) || l.memberCount !== (run.snapshot as { members: number | null }).members) throw new ToolError("conflict", "The list or its attachment changed since this was requested.");
-    await ads.mutate("campaignSharedSets", [{ create: { campaign: `customers/${ads.customerId}/campaigns/${a.campaign_id}`, sharedSet: `customers/${ads.customerId}/sharedSets/${a.shared_set_id}` } }]);
+    await ads.mutate("campaignSharedSets", linkOps(ads, a.campaign_id, a.shared_set_id));
     if (!(await isAttached(ads, a.campaign_id, a.shared_set_id))) throw new ToolError("unknown_outcome", "Google accepted the request but the link does not read back.");
     return { campaign_id: a.campaign_id, shared_set_id: a.shared_set_id, attached: true as const };
   },

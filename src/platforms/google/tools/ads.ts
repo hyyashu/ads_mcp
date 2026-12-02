@@ -4,7 +4,7 @@ import { ToolError } from "../../../mcp/errors";
 import type { GoogleAdsClient } from "../client";
 import { Gaql, fromMicros, lit, num, pick } from "../gaql";
 import { Money, accountId, dateClause, dateFields, datesMsg, datesOk, googleRead, googleWrite, idSchema as id, ratio, round, str } from "./common";
-import { stateWrite, withHidden } from "./write-kit";
+import { checkWithGoogle, stateWrite, withHidden } from "./write-kit";
 
 // v26 references (checked 2026-11-02): AdGroupAd.ad_group, ad and resource_name are immutable; status is
 // ENABLED/PAUSED/REMOVED; resource name customers/{c}/adGroupAds/{ad_group_id}~{ad_id}; AdGroupAdOperation is
@@ -112,6 +112,8 @@ export const removeAd = stateWrite({
   result: (a) => ({ ad_group_id: a.ad_group_id, ad_id: a.ad_id, removed: true as const }),
 });
 
+const adStatusOps = (ads: { resourceName: string }[], status: string) => ads.map((x) => ({ update: { resourceName: x.resourceName, status }, updateMask: "status" }));
+
 export const bulkUpdateAdStatus = googleWrite({
   name: "bulk_update_ad_status",
   title: "Pause or enable ads in bulk",
@@ -124,6 +126,7 @@ export const bulkUpdateAdStatus = googleWrite({
     const live = await requireLive(ctx.services.ads, pairs);
     const changing = live.filter((x) => x.status !== a.status);
     if (!changing.length) throw new ToolError("invalid_argument", `All of these ads are already ${a.status.toLowerCase()}.`);
+    await checkWithGoogle(ctx.services.ads, { mutate: { service: "adGroupAds", operations: adStatusOps(changing, a.status) } });
     const warn = a.status === "ENABLED" ? changing.filter((x) => x.approval && x.approval !== "APPROVED").length : 0;
     return { summary: `Set ${changing.length} ad(s) to ${a.status}${changing.length < pairs.length ? ` (${pairs.length - changing.length} already ${a.status.toLowerCase()})` : ""}: ${changing.slice(0, 10).map((x) => adKey(x.adGroupId, x.adId)).join(", ")}${changing.length > 10 ? ", …" : ""}${warn ? `. ${warn} of them are not policy-approved and will not serve until approved` : ""}`, snapshot: { changing: changing.map((x) => adKey(x.adGroupId, x.adId)).sort() }, changes: changing.map((x) => statusChange({ resource: "ad", id: adKey(x.adGroupId, x.adId) }, x.status, a.status)) };
   },
@@ -140,7 +143,7 @@ export const bulkUpdateAdStatus = googleWrite({
     const changing = live.filter((x) => x.status !== a.status);
     const keys = changing.map((x) => adKey(x.adGroupId, x.adId)).sort();
     if (JSON.stringify(keys) !== JSON.stringify((run.snapshot as { changing: string[] }).changing)) throw new ToolError("conflict", "The ads changed since this was requested.");
-    await ads.mutate("adGroupAds", changing.map((x) => ({ update: { resourceName: x.resourceName, status: a.status }, updateMask: "status" })));
+    await ads.mutate("adGroupAds", adStatusOps(changing, a.status));
     const after = await readAds(ads, pairs);
     if (changing.some((x) => after.get(adKey(x.adGroupId, x.adId))?.status !== a.status)) throw new ToolError("unknown_outcome", "Google accepted the request but some ads do not read back as requested.");
     return { updated: changing.length, ads: changing.map((x) => ({ ad_group_id: x.adGroupId, ad_id: x.adId })), status: a.status };

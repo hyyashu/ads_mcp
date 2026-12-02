@@ -7,7 +7,7 @@ import { Gaql, isRealDate, lit, num, pick } from "../gaql";
 import { nowIn } from "./bidding-adjustments";
 import { tailId } from "./campaign-reads";
 import { accountId, googleRead, googleWrite, idSchema, str } from "./common";
-import { rn, stateWrite } from "./write-kit";
+import { checkWithGoogle, rn, stateWrite } from "./write-kit";
 
 /**
  * Campaign experiments (Experiment + ExperimentArm), following the v26 guides
@@ -233,6 +233,10 @@ function createLanded(a: CreateArgs, e: Experiment | null): boolean {
 /** Google Ads rejected the request outright (a 4xx), so it did not apply. Anything else may have applied. */
 const REJECTED = new Set(["invalid_argument", "not_found", "conflict", "platform_permission_denied", "permission_denied", "quota_exceeded", "auth_expired", "unsupported"]);
 
+const experimentCreateOp = (a: z.infer<typeof createInput>) => ({
+  create: { name: a.name, type: a.type, suffix: a.suffix, status: "SETUP", ...(a.description ? { description: a.description } : {}), ...(a.start_date ? { startDate: a.start_date } : {}), ...(a.end_date ? { endDate: a.end_date } : {}), ...(a.sync_enabled ? { syncEnabled: true } : {}) },
+});
+
 export const createExperiment = googleWrite({
   name: "create_experiment",
   title: "Create experiment",
@@ -244,7 +248,11 @@ export const createExperiment = googleWrite({
   output: z.object({ experiment: experimentSchema, in_design_campaign_id: z.string().nullable(), next_step: z.string() }),
   plan: async (a, ctx) => {
     const s = await readCreate(a, ctx.services.ads);
-    return { ...planCreate(a, s), snapshot: s };
+    const planned = planCreate(a, s);
+    // Google checks the first request (the experiment). The arms need the experiment's real resource name, so they can only be
+    // checked by Google when they are sent; a rejection there removes the experiment again (see execute).
+    await checkWithGoogle(ctx.services.ads, { mutate: { service: "experiments", operations: [experimentCreateOp(a)] } });
+    return { ...planned, snapshot: s };
   },
   verify: async (a, ctx) => {
     const e = await byName(ctx.services.ads, a.name);
@@ -258,9 +266,7 @@ export const createExperiment = googleWrite({
     if (canonicalJson(s) !== canonicalJson(run.snapshot)) throw new ToolError("conflict", "The account changed since this was requested. Nothing was applied; request the change again.");
     planCreate(a, s);
     // Step 1: the experiment, in SETUP.
-    const created = await ads.mutate("experiments", [
-      { create: { name: a.name, type: a.type, suffix: a.suffix, status: "SETUP", ...(a.description ? { description: a.description } : {}), ...(a.start_date ? { startDate: a.start_date } : {}), ...(a.end_date ? { endDate: a.end_date } : {}), ...(a.sync_enabled ? { syncEnabled: true } : {}) } },
-    ]);
+    const created = await ads.mutate("experiments", [experimentCreateOp(a)]);
     const expRn = str(created.results[0] ?? {}, "resource_name") ?? (await byName(ads, a.name))?.experiment_id;
     if (!expRn) throw new ToolError("unknown_outcome", `Google accepted the experiment "${a.name}" but it cannot be read back. Check list_experiments before retrying.`);
     const fullRn = expRn.startsWith("customers/") ? expRn : rn(ads, "experiments", expRn);

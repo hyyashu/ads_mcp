@@ -3,7 +3,7 @@ import { ToolError } from "../../../mcp/errors";
 import type { WriteTool } from "../../../mcp/tool";
 import type { Change } from "../../../policy/change-set";
 import { canonicalJson } from "../../../security/canonical";
-import type { GoogleAdsClient, Row } from "../client";
+import { canValidateRpc, type GoogleAdsClient, type Row } from "../client";
 import type { GoogleServices } from "../services";
 import { googleWrite } from "./common";
 import { type ImageFieldType, prepareImage } from "../media";
@@ -37,8 +37,11 @@ export interface StateWriteDef<I extends z.ZodObject, O extends z.ZodType, S> {
   result(a: z.infer<I>, after: S, responses: Row[], before: S): z.infer<O>;
 }
 
+/** Tools built with stateWrite: their plan always asks Google to check the request (see checkWithGoogle). */
+export const STATE_WRITES = new WeakSet<object>();
+
 export function stateWrite<I extends z.ZodObject, O extends z.ZodType, S>(d: StateWriteDef<I, O, S>): WriteTool<I, O, GoogleServices> {
-  return googleWrite({
+  const tool = googleWrite({
     name: d.name,
     title: d.title,
     risk: d.risk,
@@ -50,6 +53,7 @@ export function stateWrite<I extends z.ZodObject, O extends z.ZodType, S>(d: Sta
       const s = await d.read(a, ctx.services.ads, ctx.services);
       const b = d.build(a, s, ctx.services.ads);
       if (!b.ops.length && !b.rpc && !b.mutate?.operations.length) throw new ToolError("invalid_argument", "Nothing would change.");
+      await checkWithGoogle(ctx.services.ads, b);
       return { summary: b.summary, snapshot: s, changes: b.changes };
     },
     verify: async (a, ctx, run) => {
@@ -72,6 +76,32 @@ export function stateWrite<I extends z.ZodObject, O extends z.ZodType, S>(d: Sta
       return d.result(a, after, res.mutateOperationResponses ?? [], s);
     },
   });
+  STATE_WRITES.add(tool);
+  return tool;
+}
+
+/** Error codes that mean Google itself refused the request (as opposed to quota, credentials or an outage). */
+const REFUSALS = new Set(["invalid_argument", "not_found", "platform_permission_denied"]);
+
+/**
+ * Sends the exact request a change will make with validate_only, so Google checks it (field values, policy, whether the
+ * resource can be changed at all) and changes nothing. Runs when a change is proposed, so a request Google would refuse
+ * is reported to the AI straight away instead of waiting in the approval queue and failing after a person approves it.
+ * RPCs without validate_only (see canValidateRpc) are not checked.
+ */
+export async function checkWithGoogle(ads: GoogleAdsClient, req: { ops?: Row[]; mutate?: { service: string; operations: Row[] }; rpc?: { path: string; body: Row }; upload?: { method: "uploadCallConversions" | "uploadConversionAdjustments"; body: Row } }): Promise<void> {
+  try {
+    if (req.rpc) {
+      if (canValidateRpc(req.rpc.path)) await ads.sendRpc(req.rpc.path, req.rpc.body, { validateOnly: true });
+    } else if (req.upload) await ads.upload(req.upload.method, req.upload.body, { validateOnly: true });
+    else if (req.mutate?.operations.length) await ads.mutate(req.mutate.service, req.mutate.operations, { validateOnly: true });
+    else if (req.ops?.length) await ads.mutateBatch(req.ops, { validateOnly: true });
+  } catch (e) {
+    if (e instanceof ToolError && REFUSALS.has(e.code)) {
+      throw new ToolError(e.code, `Google refused this change when checking it, so it was not queued for approval: ${e.message}`, e.opts);
+    }
+    throw e;
+  }
 }
 
 /** customers/{id}/{collection}/{id} */

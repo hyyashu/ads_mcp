@@ -169,6 +169,24 @@ describe("update_keyword", () => {
     expect(done.result).toMatchObject({ criterion_id: "1", text: "Running Shoes", status: "PAUSED", cpc_bid: 3 + n });
   });
 
+  it("Google checks the exact update when it is proposed; a refused one is never queued", async () => {
+    kit.validations.length = 0;
+    const r = await run("update_keyword", { ad_group_id: "21", criterion_id: "1", cpc_bid: 7 + n });
+    const sent = { update: { resourceName: `${C}/adGroupCriteria/21~1`, cpcBidMicros: String((7 + n) * 1e6) }, updateMask: "cpc_bid_micros" };
+    expect(kit.validations).toEqual([{ path: `${C}/adGroupCriteria:mutate`, body: { operations: [sent], validateOnly: true } }]);
+    expect((await approve(r.approval!.approval_id, second)).status).toBe("executed");
+    expect(calls.at(-1)!.body.operations).toEqual([sent]);
+
+    kit.answerChecks(() => new Response(JSON.stringify({ error: { code: 400, status: "INVALID_ARGUMENT", message: "x", details: [{ errors: [{ errorCode: { criterionError: "BID_TOO_HIGH" }, message: "Bid is too high." }] }] } }), { status: 400 }));
+    try {
+      const refused = await run("update_keyword", { ad_group_id: "21", criterion_id: "1", cpc_bid: 9000 });
+      expect(refused.approval).toBeUndefined();
+      expect(refused.error?.message).toBe("Google refused this change when checking it, so it was not queued for approval: Bid is too high.");
+    } finally {
+      kit.answerChecks(undefined);
+    }
+  });
+
   it("refuses no-ops, empty requests, unknown keywords and negatives", async () => {
     expect((await run("update_keyword", { ad_group_id: "21", criterion_id: "1", status: "ENABLED" })).error?.message).toContain("Nothing");
     expect((await run("update_keyword", { ad_group_id: "21", criterion_id: "1" })).error?.code).toBe("invalid_argument");
