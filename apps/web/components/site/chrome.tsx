@@ -69,6 +69,7 @@ export function SiteFooter() {
           { href: "/blog", label: "Blog" },
           { href: "/tools", label: "Free tools" },
           { href: "/compare", label: "Compare" },
+          { href: "/alternatives", label: "Alternatives" },
           { href: "/security", label: "Security" },
           { href: "/pricing", label: "Pricing" },
         ])}

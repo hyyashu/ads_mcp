@@ -3,6 +3,7 @@ import { CLIENTS, COMPARISONS, PLATFORM_CLIENT_PAGES, PLATFORMS, SITE_URL, USE_C
 import { source } from "@/lib/source";
 import { POSTS } from "@/lib/blog";
 import { CALCULATORS } from "@/lib/site/calculators";
+import { ALTERNATIVES } from "@/lib/site/alternatives";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const page = (path: string, priority: number): MetadataRoute.Sitemap[number] => ({ url: `${SITE_URL}${path}`, changeFrequency: "weekly", priority });
@@ -22,6 +23,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("/tools", 0.6),
     ...CALCULATORS.map((c) => page(`/tools/${c.slug}`, 0.6)),
     page("/compare", 0.6),
+    page("/alternatives", 0.6),
+    ...ALTERNATIVES.map((a) => page(`/alternatives/${a.slug}`, 0.6)),
     ...COMPARISONS.map((c) => page(`/compare/${c.slug}`, 0.6)),
     ...PLATFORM_CLIENT_PAGES.map((p) => page(`/${p.slug}`, 0.5)),
     page("/about", 0.4),

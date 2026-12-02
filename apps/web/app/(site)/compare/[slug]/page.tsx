@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Band, CheckList, Cta, PageHero } from "@/components/site/chrome";
+import Link from "next/link";
 import { COMPARISONS } from "@/lib/site/data";
+import { ALTERNATIVES, PRODUCTS } from "@/lib/site/alternatives";
 
 export const dynamicParams = false;
 export const generateStaticParams = () => COMPARISONS.map((c) => ({ slug: c.slug }));
@@ -61,6 +63,17 @@ export default async function ComparisonPage(props: Props) {
           ))}
           . Products change; check their site for the latest.
         </p>
+        {(() => {
+          // The alternatives page for the product this comparison is about, when there is one.
+          const alt = ALTERNATIVES.find((x) => PRODUCTS[x.target]?.compare === c.slug);
+          return alt ? (
+            <p className="mt-3 text-sm">
+              <Link href={`/alternatives/${alt.slug}`} className="font-medium text-brand hover:text-ink">
+                See all {PRODUCTS[alt.target]!.name} alternatives →
+              </Link>
+            </p>
+          ) : null;
+        })()}
       </Band>
       <Band tone="wash" title="Which should you choose?">
         <div className="grid gap-4 md:grid-cols-2">
