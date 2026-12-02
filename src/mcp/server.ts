@@ -2,6 +2,7 @@ import { McpServer, ProtocolError, ProtocolErrorCode } from "@modelcontextprotoc
 import type { AuthContext } from "../auth/context";
 import { recordExecution } from "../obs/executions";
 import { logger } from "../obs/logger";
+import { telemetry } from "../obs/telemetry";
 import { recordUsage } from "../security/audit";
 import { catalogInstructions, tenantCapabilities, visibleTools } from "./catalog";
 import { type PipelineDeps, runTool } from "./pipeline";
@@ -32,10 +33,10 @@ export async function createMcpServer(deps: PipelineDeps, auth: AuthContext, req
         // ~1.1 MB (83% output schemas) and ChatGPT failed "action discovery". Results are still validated by the
         // pipeline and returned as structuredContent; the schemas only cost clients context.
         annotations: {
-          readOnlyHint: tool.kind === "read",
+          readOnlyHint: tool.hints?.readOnly ?? tool.kind === "read",
           destructiveHint: risk === "destructive",
-          idempotentHint: tool.kind === "read",
-          openWorldHint: true,
+          idempotentHint: tool.hints?.idempotent ?? tool.kind === "read",
+          openWorldHint: tool.hints?.openWorld ?? true,
         },
       },
       async (args: Record<string, unknown>, ctx) => {
@@ -77,6 +78,7 @@ export async function createMcpServer(deps: PipelineDeps, auth: AuthContext, req
         }),
       ]);
       logger.warn("tool.invalid_or_unavailable", { requestId, tool: name, code: errorCode });
+      telemetry.event("tool_failed", { userId: auth.userId, workspaceId: auth.tenantId, properties: { tool: name, platform: registered?.platform ?? "unknown", error_code: errorCode, invalid: true, error_message: errorMessage, request_id: requestId ?? null, duration_ms: 0 } });
       throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Tool ${rawName} not found`);
     }
     const env = await runTool(deps, tool, request.params.arguments, auth, ctx.mcpReq.signal, requestId);

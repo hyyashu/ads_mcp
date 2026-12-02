@@ -12,6 +12,7 @@ import { canonicalJson, hashArgs, sha256 } from "./canonical";
 type ApprovalRow = typeof approvalRequest.$inferSelect;
 export type { WriteRisk } from "../policy/risk";
 import type { WriteRisk } from "../policy/risk";
+import { telemetry } from "../obs/telemetry";
 
 export interface ApprovalOptions {
   now?: () => Date;
@@ -210,6 +211,14 @@ export class ApprovalService {
       .where(eq(approvalRequest.id, claimed.id))
       .returning();
     await audit(this.db, { tenantId: claimed.tenantId, userId: actor ?? undefined, event: `approval.${status}`, tool: claimed.tool, accountId: claimed.accountId, refId: claimed.id, outcome: status });
+    if (status !== "executed") {
+      const error = (result as { error?: { code?: string; message?: string } }).error;
+      telemetry.event("approval_failed", {
+        userId: actor ?? claimed.requestedBy,
+        workspaceId: claimed.tenantId,
+        properties: { tool: claimed.tool, status, error_code: error?.code ?? null, error_message: error?.message ?? null, risk: claimed.risk, approval_id: claimed.id, account_id: claimed.accountId, approved_by_rule: claimed.approvedByRule ?? null },
+      });
+    }
     return done!;
   }
 
@@ -220,7 +229,10 @@ export class ApprovalService {
       .update(approvalRequest)
       .set({ status: "unknown_outcome", executingSince: null, result: sql`'{"error":{"code":"unknown_outcome","message":"The server stopped while applying this change. Check the ad platform before retrying."}}'::jsonb` })
       .where(and(eq(approvalRequest.status, "executing"), lt(approvalRequest.executingSince, cutoff)))
-      .returning({ id: approvalRequest.id });
+      .returning({ id: approvalRequest.id, tenantId: approvalRequest.tenantId, tool: approvalRequest.tool, risk: approvalRequest.risk, accountId: approvalRequest.accountId });
+    for (const r of rows) {
+      telemetry.event("approval_failed", { workspaceId: r.tenantId, properties: { tool: r.tool, status: "unknown_outcome", error_code: "unknown_outcome", error_message: "The server stopped while applying this change.", risk: r.risk, approval_id: r.id, account_id: r.accountId, approved_by_rule: null } });
+    }
     return rows.length;
   }
 

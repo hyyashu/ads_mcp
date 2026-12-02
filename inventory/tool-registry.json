@@ -14,7 +14,8 @@
     "Also on 2026-11-11 the owner removed upload_click_conversions and upload_customer_match_members (Google Ads 218 -> 216): Google refuses UploadClickConversions (since 2026-06-15) and Customer Match upload jobs (since 2026-04-01) from API projects without earlier use, and points new integrations to its Data Manager API. create_customer_match_list stays; members are added in Google Ads or through the Data Manager API.",
     "Added run_gaql and get_gaql_fields (Google Ads 216 -> 218; total 382 -> 384): read-only custom GAQL execution (single or up to 10 parallel queries, flattened rows with *_micros conversion, 256 KB response cap) and GoogleAdsFieldService field discovery.",
     "Standardized 38 tool names to match docs/NAMING.md: unified synonym verbs (remove_gsc_sitemap, link/unlink_negative_keyword_list, add/remove_bing_url_block, list_existing_assets, list_meta_assets, list_bing_country_targets, update_business_profile, update_demandgen_audiences, update_*, analyze_*, audit_utm_tagging, submit_bing_url_fetch) and added missing meta_/gsc_/ga4_ platform tokens.",
-    "Added get_tool_error_report (Google Ads 218 -> 219; total 384 -> 385): workspace-level diagnostic report of agent tool calls that resulted in errors or invalid arguments/tool names."
+    "Added get_tool_error_report (Google Ads 218 -> 219; total 384 -> 385): workspace-level diagnostic report of agent tool calls that resulted in errors or invalid arguments/tool names.",
+    "Added report_tool_problem (Google Ads 219 -> 220; total 385 -> 386; workspace-level, filed under Google Ads like the other workspace tools): sends a user-approved problem report about a tool to the JackOfAds team (stored in tool_problem_report and sent to PostHog). Changes nothing in any ad account."
   ],
   "tools": [
     {
@@ -870,6 +871,16 @@
     {
       "platform": "google_ads",
       "name": "get_tool_error_report",
+      "action_type": "Read",
+      "modifies_data": false,
+      "connected": true,
+      "implementation_status": "implemented",
+      "input_schema_status": "defined",
+      "approval_required": false
+    },
+    {
+      "platform": "google_ads",
+      "name": "report_tool_problem",
       "action_type": "Read",
       "modifies_data": false,
       "connected": true,

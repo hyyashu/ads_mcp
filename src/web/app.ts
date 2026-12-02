@@ -7,6 +7,7 @@ import { ToolError } from "../mcp/errors";
 import { logger } from "../obs/logger";
 import { createApi } from "./api";
 import type { WebRoutes } from "./routes";
+import { telemetry } from "../obs/telemetry";
 
 export type AppEnv = { Bindings: HttpBindings; Variables: { requestId: string } };
 
@@ -62,6 +63,7 @@ export function createApp(o: AppOptions) {
 
   app.onError((err, c) => {
     logger.error("http.unhandled", { requestId: c.get("requestId"), error: err });
+    telemetry.exception(err, { properties: { request_id: c.get("requestId") ?? null, path: c.req.path, method: c.req.method } });
     if (c.env.outgoing.headersSent) return RESPONSE_ALREADY_SENT;
     return c.json({ error: "internal error" }, 500);
   });

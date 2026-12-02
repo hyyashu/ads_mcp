@@ -305,6 +305,29 @@ export const toolExecution = pgTable(
   (t) => [index("tool_exec_tenant_time_idx").on(t.tenantId, t.createdAt), index("tool_exec_request_idx").on(t.requestId)],
 );
 
+/**
+ * A problem a user reported about a tool through report_tool_problem (an answer that looked wrong, an error, something
+ * missing). The user saw and approved the text before it was sent. Kept until the workspace is deleted.
+ */
+export const toolProblemReport = pgTable(
+  "tool_problem_report",
+  {
+    id: id(),
+    tenantId: text("tenant_id").notNull().references(() => tenant.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    tool: text("tool"),
+    requestId: text("request_id"),
+    category: text("category").notNull(), // wrong_result | error | missing_capability | slow | other
+    problem: text("problem").notNull(),
+    expected: text("expected"),
+    /** How the referenced call ended, copied from tool_execution when request_id matches one of this workspace's calls. */
+    callOutcome: text("call_outcome"),
+    callErrorCode: text("call_error_code"),
+    createdAt: created(),
+  },
+  (t) => [index("tool_problem_tenant_time_idx").on(t.tenantId, t.createdAt)],
+);
+
 /** A workspace's automation rules (policy/automation.ts). No row = everything needs a person. Owners edit it in the browser only. */
 export const tenantPolicy = pgTable("tenant_policy", {
   tenantId: text("tenant_id").primaryKey().references(() => tenant.id, { onDelete: "cascade" }),

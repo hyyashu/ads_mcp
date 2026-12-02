@@ -26,9 +26,11 @@ import { DbRateLimiter } from "./security/rate-limit-db";
 import { WebRoutes } from "./web/routes";
 import { logger } from "./obs/logger";
 import { pruneExecutions } from "./obs/executions";
+import { initTelemetry, telemetry } from "./obs/telemetry";
 
 function main() {
   const config = loadConfig();
+  initTelemetry({ apiKey: config.posthog?.apiKey, host: config.posthog?.host, environment: process.env.NODE_ENV ?? "development", release: process.env.RELEASE ?? process.env.SOURCE_COMMIT });
   const cipher = new CredentialCipher(keyringFromEnv()); // fail fast on missing/malformed keys
 
   const inventory = loadInventory();
@@ -92,13 +94,11 @@ function main() {
   server.listen(config.port, () => logger.info("startup.listening", { resource: config.resource, issuer: config.issuer }));
   // Background work runs as Postgres jobs (M6): one instance runs each recurring job at a time, and work survives restarts.
   // Set JOBS_ENABLED=false on instances that should only serve requests.
-  if (process.env.JOBS_ENABLED !== "false") {
-    const queue = registerSystemJobs(new JobQueue(db), { db, approvals, verifier: createVerifier(deps) });
-    const worker = queue.start();
-    const stop = () => void worker.stop().finally(() => process.exit(0));
-    process.once("SIGTERM", stop);
-    process.once("SIGINT", stop);
-  }
+  const worker = process.env.JOBS_ENABLED !== "false" ? registerSystemJobs(new JobQueue(db), { db, approvals, verifier: createVerifier(deps) }).start() : null;
+  // On shutdown: stop the job worker, then send the telemetry still queued.
+  const stop = () => void Promise.allSettled([worker?.stop()]).then(() => telemetry.shutdown()).finally(() => process.exit(0));
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
 }
 
 main();

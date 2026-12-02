@@ -37,6 +37,7 @@ All tools in `inventory/tool-registry.json` follow the conventions below.
 - **`inspect_<resource>`**: Inspects a single external URL or resource (`inspect_gsc_url`, `inspect_bing_url`).
 - **`search_<plural>`** / **`resolve_<plural>`**: Searches or resolves reference/targeting entities (`search_audiences`, `resolve_google_locations`).
 - **Domain lifecycle / helper reads:** `browse_` (`browse_meta_targeting`), `select_` (`select_meta_campaign_type`), `help_` (`help_user_upload`).
+- **`report_<problem>`**: Sends a user-approved message to the JackOfAds team and changes nothing in any ad account, so it is filed as `Read` with no approval (`report_tool_problem`). Its MCP hints are not read-only, so clients ask before calling it.
 - *Do not use:* `discover_` (use `list_`).
 
 ### `Analyze`

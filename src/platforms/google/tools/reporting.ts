@@ -7,6 +7,7 @@ import { Gaql, fromMicros, lit, num, pick } from "../gaql";
 import { ADS_SCOPE, Money, accountId, campaignIds, dateClause, dateFields, datesMsg, datesOk, googleRead, nullable, ratio, round, str } from "./common";
 import { and, desc, eq, gte, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { connectedAccount, platformConnection, toolExecution, usageCounter } from "../../../db/schema";
+import { reportToolProblem } from "./feedback";
 
 /** Upper bound for the extra totals query (the client's hard row cap). */
 const TOTALS_CAP = 10_000;
@@ -522,5 +523,5 @@ export const getToolErrorReport: ReadTool<typeof errorReportInput, typeof errorR
   },
 };
 
-export const reportingTools = [listCampaigns, getCampaignPerformance, listConversionActions, listNegativeKeywordLists, getCampaignTracking, getAdPolicyViolations, analyzeWastedSpend, getUsageStatus, getToolErrorReport, listAccounts];
+export const reportingTools = [listCampaigns, getCampaignPerformance, listConversionActions, listNegativeKeywordLists, getCampaignTracking, getAdPolicyViolations, analyzeWastedSpend, getUsageStatus, getToolErrorReport, reportToolProblem, listAccounts];
 void ADS_SCOPE;

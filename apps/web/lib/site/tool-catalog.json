@@ -1,6 +1,6 @@
 {
  "generatedFrom": "src/platforms (npm run site:catalog)",
- "count": 382,
+ "count": 383,
  "tools": [
   {
    "name": "add_bing_connected_page",
@@ -1817,6 +1817,14 @@
    "description": "Permanently removes a remarketing or Customer Match list that this account owns, after a person approves it. Refused while the list is still used: targeted or excluded by an ad group or campaign, part of an audience (Demand Gen, Performance Max signals) or of a combined (logical) list; remove that use first. Lists Google marks read-only or that are shared with this account cannot be removed here. Confirmed by re-reading.",
    "kind": "write",
    "risk": "destructive"
+  },
+  {
+   "name": "report_tool_problem",
+   "platform": "google_ads",
+   "title": "Report a problem to the JackOfAds team",
+   "description": "Sends a problem report to the team that runs this server (JackOfAds): a tool answer that looks wrong, an error that seems to be the server's fault, or something the user needs that no tool does. Before calling it, show the user the exact text you will send and call it only after they agree. Include the tool name and the request_id from that response's meta when there is one. The report holds only what is in these fields, plus how that call ended (its outcome and error code); never the call's arguments or results. It changes nothing in any ad account. Not for questions about the user's own account data.",
+   "kind": "read",
+   "risk": "read"
   },
   {
    "name": "request_policy_exemption",

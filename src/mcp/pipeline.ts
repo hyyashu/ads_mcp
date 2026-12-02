@@ -5,8 +5,9 @@ import type { AuthContext } from "../auth/context";
 import type { Db } from "../db";
 import { accountLink, connectedAccount, platformConnection } from "../db/schema";
 import type { Platform } from "../inventory";
-import { recordExecution, type ExecutionOutcome } from "../obs/executions";
+import { isInvalidErrorCode, recordExecution, type ExecutionOutcome } from "../obs/executions";
 import { logger } from "../obs/logger";
+import { telemetry } from "../obs/telemetry";
 import type { Change, ChangeSet } from "../policy/change-set";
 import { loadRules, matchRules } from "../policy/automation";
 import { effectiveRisk, riskRank, type WriteRisk } from "../policy/risk";
@@ -237,7 +238,10 @@ export async function runTool(deps: PipelineDeps, tool: AnyTool, rawArgs: unknow
     const err = toToolError(e);
     errorCode = err.code;
     errorMessage = err.message;
-    if (err.code === "internal" && !(e instanceof ToolError)) logger.error("tool.internal_error", { requestId, tool: tool.name, error: e });
+    if (err.code === "internal" && !(e instanceof ToolError)) {
+      logger.error("tool.internal_error", { requestId, tool: tool.name, error: e });
+      telemetry.exception(e, { userId: auth.userId, workspaceId: auth.tenantId, properties: { tool: tool.name, platform: tool.platform, request_id: requestId ?? null } });
+    }
     env = errorEnvelope(err, tool.platform);
   }
   if (requestId) env.meta.request_id = requestId;
@@ -249,6 +253,13 @@ export async function runTool(deps: PipelineDeps, tool: AnyTool, rawArgs: unknow
     recordExecution(deps.db, { tenantId: auth.tenantId, userId: auth.userId, tool: tool.name, platform: tool.platform, accountId, requestId: requestId ?? null, operation: deps.registry.operationOf(tool.name), outcome, errorCode, errorMessage, durationMs }),
   ]);
   if (outcome === "error" && errorCode !== "invalid_argument") logger.warn("tool.failed", { requestId, tool: tool.name, code: errorCode, ms: Math.round(durationMs) });
+  if (outcome === "error") {
+    telemetry.event("tool_failed", {
+      userId: auth.userId,
+      workspaceId: auth.tenantId,
+      properties: { tool: tool.name, platform: tool.platform, operation: deps.registry.operationOf(tool.name), error_code: errorCode, invalid: isInvalidErrorCode(errorCode), error_message: errorMessage, request_id: requestId ?? null, account_id: accountId, duration_ms: Math.round(durationMs) },
+    });
+  }
   return env;
 }
 
@@ -288,7 +299,10 @@ export function createExecutor(deps: PipelineDeps): Executor {
       return out.data;
     } catch (e) {
       if (!nothingSent()) throw e;
-      if (!(e instanceof ToolError)) logger.error("executor.error_before_send", { tool: row.tool, approvalId: row.id, error: e });
+      if (!(e instanceof ToolError)) {
+        logger.error("executor.error_before_send", { tool: row.tool, approvalId: row.id, error: e });
+        telemetry.exception(e, { workspaceId: row.tenantId, properties: { tool: row.tool, approval_id: row.id } });
+      }
       const err = dl.signal.aborted ? abortError(dl.timedOut(), false) : e instanceof ToolError ? e : new ToolError("internal", "Unexpected server error. No change was sent to the ad platform.");
       throw new ToolError(err.code, err.message, { ...err.opts, definite: true });
     }

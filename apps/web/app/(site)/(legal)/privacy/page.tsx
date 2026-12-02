@@ -12,7 +12,7 @@ export default async function PrivacyPage() {
   const name = info.appName;
   return (
     <>
-      <LegalTitle title="Privacy Policy" updated="2026-12-01" />
+      <LegalTitle title="Privacy Policy" updated="2026-12-02" />
       <Section n={1} title="Overview">
         <p>
           {name} acts solely as an authorized proxy and approval gateway between your chosen MCP client and the official advertising and analytics APIs you explicitly connect (Google Ads, Google Search Console, Google Analytics 4, Google Tag
@@ -28,6 +28,15 @@ export default async function PrivacyPage() {
           <li>
             <strong>Account and credential metadata stored:</strong> workspace name, user email and role, encrypted OAuth credentials (<code>AES-256-GCM</code>), connected account identifiers, display names, currency and time zone,
             cross-account links, pending and completed approval change sets, and 30-day redacted execution metadata (tool name, platform, outcome, duration, request ID and token-redacted error summaries).
+          </li>
+          <li>
+            <strong>Problem reports:</strong> when you agree to send a problem report through your AI app (<code>report_tool_problem</code>), we keep the text you approved, the tool name, the request ID and how that call ended, until your
+            workspace is deleted.
+          </li>
+          <li>
+            <strong>Error monitoring:</strong> we send failures and problem reports to PostHog, our error monitoring provider, so we can find and fix problems: tool and platform names, error codes, the error messages returned by the ad platforms (with
+            credentials removed), internal workspace, user and account identifiers, request IDs and timings, and the text of problem reports you approved. We never send tool arguments or results, reports or metrics, email addresses or
+            credentials, and IP geolocation is turned off.
           </li>
         </ul>
       </Section>

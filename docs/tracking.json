@@ -1,7 +1,7 @@
 {
   "generated_from": "inventory/tool-registry.json",
   "summary": {
-    "implemented": 382,
+    "implemented": 383,
     "external_limitation": 3,
     "pending": 0
   },
@@ -1475,6 +1475,21 @@
       "action": "Read",
       "domain": "analysis_and_helpers",
       "api": "This server's tool_execution error records (no platform call)",
+      "risk": "read",
+      "feasibility": "internal",
+      "platformPermissions": [],
+      "accountScope": "none",
+      "status": "implemented",
+      "verification": "schema-checked (v26), not live",
+      "tests": "see src/tests",
+      "inputSchema": "defined"
+    },
+    {
+      "tool": "report_tool_problem",
+      "platform": "google_ads",
+      "action": "Read",
+      "domain": "other",
+      "api": "Stores a user-approved problem report (tool_problem_report) and sends it to the JackOfAds team; no platform call",
       "risk": "read",
       "feasibility": "internal",
       "platformPermissions": [],

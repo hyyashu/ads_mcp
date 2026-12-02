@@ -58,6 +58,7 @@ const googleApi: Rule[] = [
   // --- explicit special cases first
   [/^get_usage_status$/, { api: "Server usage metering (usage_counter) plus API quota state", feasibility: "internal", accountScope: "none", platformPermissions: [] }],
   [/^get_tool_error_report$/, { api: "This server's tool_execution error records (no platform call)", feasibility: "internal", accountScope: "none", platformPermissions: [] }],
+  [/^report_tool_problem$/, { api: "Stores a user-approved problem report (tool_problem_report) and sends it to the JackOfAds team; no platform call", feasibility: "internal", accountScope: "none", platformPermissions: [] }],
   [/^list_accounts$/, { api: "This server's connected_account table (no platform call)", feasibility: "internal", accountScope: "none", platformPermissions: [] }],
   [/^help_user_upload$/, { api: "Server-side guidance: asset specs and the HTTPS-URL upload path", feasibility: "internal", notes: "MCP has no binary upload channel: assets must be supplied as HTTPS URLs the server fetches and validates." }],
   [/^select_google_campaign_type$/, { api: "Deterministic decision logic over documented campaign-type eligibility", feasibility: "internal", accountScope: "none", platformPermissions: [] }],

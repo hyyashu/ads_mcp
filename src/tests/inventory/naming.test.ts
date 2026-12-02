@@ -3,7 +3,7 @@ import { mapTool } from "../../../inventory/mapping";
 import { loadInventory, type Platform } from "../../inventory";
 
 const VERBS: Record<"Read" | "Analyze" | "Create" | "Update" | "Delete", readonly string[]> = {
-  Read: ["list", "get", "run", "inspect", "search", "resolve", "browse", "select", "help"],
+  Read: ["list", "get", "run", "inspect", "search", "resolve", "browse", "select", "help", "report"],
   Analyze: ["analyze", "compare", "audit", "validate", "optimize", "explain", "find", "research", "infer", "suggest"],
   Create: ["create", "add", "link", "submit", "upload", "duplicate", "invite"],
   Update: ["update", "pause", "resume", "bulk_update", "apply", "dismiss", "assign", "exclude", "schedule", "end", "promote", "publish", "verify", "request", "upload"],

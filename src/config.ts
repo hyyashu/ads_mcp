@@ -16,6 +16,10 @@ const Env = z.object({
   META_APP_SECRET: z.string().optional(),
   META_API_VERSION: z.string().regex(/^v\d+\.\d+$/).optional(),
   YOUTUBE_API_KEY: z.string().optional(),
+  /** PostHog project token (phc_...): failures and problem reports go to PostHog when set. */
+  POSTHOG_API_KEY: z.string().optional(),
+  /** PostHog ingestion host, e.g. https://us.i.posthog.com or https://eu.i.posthog.com. No format check: a blank value must not stop boot. */
+  POSTHOG_HOST: z.string().optional(),
   BING_OAUTH_CLIENT_ID: z.string().optional(),
   BING_OAUTH_CLIENT_SECRET: z.string().optional(),
 });
@@ -37,6 +41,7 @@ export interface AppConfig {
   google?: { clientId: string; clientSecret: string; apiVersion: string };
   meta?: { appId: string; appSecret: string; apiVersion: string };
   youtubeApiKey?: string;
+  posthog?: { apiKey: string; host?: string };
   /** Bing Webmaster Tools OAuth client (registered in Bing Webmaster Tools, Settings → API Access → OAuth Client). */
   bing?: { clientId: string; clientSecret: string };
 }
@@ -57,6 +62,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     allowedOrigins: e.ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean),
     rateLimitStore: e.RATE_LIMIT_STORE,
     youtubeApiKey: e.YOUTUBE_API_KEY,
+    posthog: e.POSTHOG_API_KEY?.trim() ? { apiKey: e.POSTHOG_API_KEY.trim(), ...(e.POSTHOG_HOST?.trim() ? { host: e.POSTHOG_HOST.trim() } : {}) } : undefined,
   };
   if (e.GOOGLE_OAUTH_CLIENT_ID && e.GOOGLE_OAUTH_CLIENT_SECRET) {
     // No default version: Google Ads API versions are sunset on a schedule, so the operator must choose a current one.

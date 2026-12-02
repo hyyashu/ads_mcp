@@ -71,6 +71,11 @@ interface Base<I extends z.ZodObject, O extends z.ZodType, S> {
   accountScope?: "required" | "none";
   /** Deadline for one call in ms. Defaults: 30s for reads and planning, 60s for executing an approved change. */
   timeoutMs?: number;
+  /**
+   * Overrides the MCP hints derived from `kind`, for a tool that changes nothing in an ad account but is not a plain read
+   * (e.g. report_tool_problem sends a message to the JackOfAds team, so clients should not run it without asking).
+   */
+  hints?: { readOnly?: boolean; idempotent?: boolean; openWorld?: boolean };
   _services?: S;
 }
 
