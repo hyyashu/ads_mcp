@@ -59,7 +59,10 @@ const yaml = (s) => JSON.stringify(String(s ?? ""));
 const slugOf = (name) => name.replace(/_/g, "-");
 const firstSentence = (s) => {
   const m = /^(.{40,220}?[.!?])(\s|$)/.exec(s);
-  return (m ? m[1] : s.slice(0, 200)).trim();
+  if (m) return m[1].trim();
+  // No sentence end early enough: cut at a word boundary.
+  const cut = s.slice(0, 200);
+  return `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "")}…`;
 };
 
 function paramRows(list, prefix = "") {
@@ -143,6 +146,7 @@ function platformIndex(platform, tools) {
   return [
     "---",
     `title: ${yaml(`${platform.name} tools`)}`,
+    `icon: ${yaml(platform.key)}`,
     `description: ${yaml(`All ${tools.length} ${platform.name} tools in JackOfAds: ${reads.length} that read data and ${writes.length} that propose changes for approval.`)}`,
     "---",
     "",
@@ -171,7 +175,7 @@ for (const platform of PLATFORMS) {
   for (const t of tools) writeFileSync(join(dir, `${slugOf(t.name)}.mdx`), toolPage(t, platform));
   const reads = tools.filter((t) => t.kind === "read").map((t) => slugOf(t.name));
   const writes = tools.filter((t) => t.kind === "write").map((t) => slugOf(t.name));
-  writeFileSync(join(dir, "meta.json"), `${JSON.stringify({ title: platform.name, pages: ["---Read---", ...reads, ...(writes.length ? ["---Change---", ...writes] : [])] }, null, 2)}\n`);
+  writeFileSync(join(dir, "meta.json"), `${JSON.stringify({ title: platform.name, icon: platform.key, pages: ["---Read---", ...reads, ...(writes.length ? ["---Change---", ...writes] : [])] }, null, 2)}\n`);
   counts.push({ platform, tools });
 }
 writeFileSync(
@@ -186,7 +190,7 @@ writeFileSync(
     "",
     "| Platform | Tools | Read | Change |",
     "| --- | --- | --- | --- |",
-    ...counts.map(({ platform, tools }) => `| [${platform.name}](/docs/tools/${platform.slug}) | ${tools.length} | ${tools.filter((t) => t.kind === "read").length} | ${tools.filter((t) => t.kind === "write").length} |`),
+    ...counts.map(({ platform, tools }) => `| <Logo name="${platform.key}" />[${platform.name}](/docs/tools/${platform.slug}) | ${tools.length} | ${tools.filter((t) => t.kind === "read").length} | ${tools.filter((t) => t.kind === "write").length} |`),
     "",
     "Workspace tools such as `list_accounts`, `get_usage_status` and `report_tool_problem` are listed under Google Ads.",
     "",

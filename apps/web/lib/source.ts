@@ -1,6 +1,7 @@
 import { defineDocs } from "fumadocs-mdx/macro";
 import { loader } from "fumadocs-core/source";
 import { llms } from "fumadocs-core/source/llms";
+import { docsIcon } from "@/lib/docs-icons";
 
 /**
  * The docs at /docs: MDX pages in content/docs. The tool reference (content/docs/tools) is generated from the tool
@@ -14,6 +15,8 @@ const docs = defineDocs({
 export const source = loader({
   baseUrl: "/docs",
   source: docs.toFumadocsSource(),
+  // Brand names in `icon` (google_ads, claude, ...) become logos in the sidebar.
+  icon: (name) => docsIcon(name),
 });
 
 export type DocsPage = NonNullable<ReturnType<typeof source.getPage>>;
