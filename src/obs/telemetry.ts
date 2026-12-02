@@ -49,6 +49,13 @@ class PostHogTelemetry implements Telemetry {
 
 /** Starts telemetry once at boot. Without an API key it stays off and says so outside production. */
 export function initTelemetry(o: { apiKey?: string; host?: string; environment: string; release?: string }): Telemetry {
+  if (o.apiKey && !o.apiKey.startsWith("phc_")) {
+    // Only a project token (phc_) may capture. A personal API key (phx_) in the same variable, as some developer tools set
+    // it, must never be used: warn and stay off.
+    logger.warn("telemetry.disabled", { message: "POSTHOG_API_KEY is not a PostHog project token (phc_...): telemetry is off" });
+    current = noop;
+    return current;
+  }
   if (!o.apiKey) {
     if (o.environment !== "production") logger.warn("telemetry.disabled", { message: "POSTHOG_API_KEY variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_API_KEY is configured" });
     else logger.info("telemetry.disabled", { message: "POSTHOG_API_KEY is not set: failures are not sent to PostHog" });

@@ -152,3 +152,23 @@ describe("telemetry for failures, and report_tool_problem", () => {
     });
   });
 });
+
+describe("initTelemetry", () => {
+  it("stays off without a key, and with a key that is not a project token", async () => {
+    const { initTelemetry } = await import("../../obs/telemetry");
+    const lines: string[] = [];
+    const { setLogSink } = await import("../../obs/logger");
+    const restoreLog = setLogSink((l) => void lines.push(l));
+    try {
+      for (const apiKey of [undefined, "phx_personal_key"]) {
+        const t = initTelemetry({ apiKey, environment: "test" });
+        expect(() => t.event("x", { properties: {} })).not.toThrow();
+        await t.shutdown();
+      }
+    } finally {
+      restoreLog();
+    }
+    expect(lines.filter((l) => l.includes("telemetry.disabled"))).toHaveLength(2);
+    expect(lines.some((l) => l.includes("not a PostHog project token"))).toBe(true);
+  });
+});
