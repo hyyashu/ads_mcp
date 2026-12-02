@@ -29,7 +29,7 @@ export interface SweepContext {
   prevEnd: string;
 }
 
-export type Verdict = "ok" | "access" | "check" | "bug" | "limitation" | "retry" | "skipped";
+export type Verdict = "ok" | "access" | "setup" | "check" | "bug" | "limitation" | "retry" | "skipped";
 export interface SweepResult {
   tool: string;
   platform: string;
@@ -57,6 +57,17 @@ export const OVERRIDES: Record<string, Override> = {
   get_negative_keyword_list: (c) => need(c.sharedSetId, "negative keyword list", (v) => ({ shared_set_id: v })),
   get_campaign_structure: (c) => need(c.campaignId, "campaign", (v) => ({ campaign_id: v })),
   get_campaign_targeting: (c) => need(c.campaignId, "campaign", (v) => ({ campaign_id: v })),
+  // "Give campaign_id or ad_group_ids": a Search (or other enabled) campaign's ad groups.
+  get_ad_group_audiences: (c) => need(c.campaignId, "campaign", (v) => ({ campaign_id: v })),
+  get_ad_group_demographics: (c) => need(c.campaignId, "campaign", (v) => ({ campaign_id: v })),
+  get_ad_group_device_bid_modifiers: (c) => need(c.campaignId, "campaign", (v) => ({ campaign_id: v })),
+  // "Give campaign_id or asset_group_ids": a Performance Max campaign's asset groups.
+  get_asset_group_listing_filters: (c) => need(c.pmaxCampaignId, "Performance Max campaign", (v) => ({ campaign_id: v })),
+  get_pmax_asset_performance: (c) => need(c.pmaxCampaignId, "Performance Max campaign", (v) => ({ campaign_id: v })),
+  get_pmax_audience_signals: (c) => need(c.pmaxCampaignId, "Performance Max campaign", (v) => ({ campaign_id: v })),
+  get_pmax_search_themes: (c) => need(c.pmaxCampaignId, "Performance Max campaign", (v) => ({ campaign_id: v })),
+  list_pmax_asset_group_assets: (c) => need(c.pmaxCampaignId, "Performance Max campaign", (v) => ({ campaign_id: v })),
+  list_pmax_asset_group_images: (c) => need(c.pmaxCampaignId, "Performance Max campaign", (v) => ({ campaign_id: v })),
   get_product_groups: () => "needs a Shopping ad group (not looked up by the sweep)",
   resolve_google_locations: () => ({ names: ["London"] }),
   search_audiences: () => ({ query: "sports" }),
@@ -140,7 +151,11 @@ export function sweepArgs(tool: AnyTool, schema: JsonSchema, c: SweepContext | n
 }
 
 /** How serious a failure is, from its error code. */
-export function verdictOf(code: string | undefined): Verdict {
+/** Failures that only need something connected, linked or configured (the tools' own messages say so). */
+const SETUP = /Link one on the Connections page|is not configured on this server|server operator must set [A-Z_]+/;
+
+export function verdictOf(code: string | undefined, message?: string): Verdict {
+  if (code && message && SETUP.test(message)) return "setup";
   switch (code) {
     case undefined:
       return "ok";
@@ -247,7 +262,7 @@ export async function runSweep(o: {
           await new Promise((res) => setTimeout(res, o.retryDelayMs ?? 3_000));
           env = await o.call(t, args);
         }
-        r = { tool: t.name, platform: t.platform, verdict: verdictOf(env.ok ? undefined : env.error?.code), ...(env.ok ? {} : { code: env.error?.code, message: env.error?.message }), request_id: env.meta?.request_id, ms: Date.now() - started, args };
+        r = { tool: t.name, platform: t.platform, verdict: verdictOf(env.ok ? undefined : env.error?.code, env.error?.message), ...(env.ok ? {} : { code: env.error?.code, message: env.error?.message }), request_id: env.meta?.request_id, ms: Date.now() - started, args };
       }
       results[i] = r;
       o.onResult?.(r);
@@ -262,12 +277,12 @@ export function formatReport(results: SweepResult[]): string {
   const count = (v: Verdict) => results.filter((r) => r.verdict === v).length;
   const lines = [
     `Live read sweep: ${results.length} read tools`,
-    `  ok ${count("ok")} | bug ${count("bug")} | check ${count("check")} | access ${count("access")} | limitation ${count("limitation")} | retry ${count("retry")} | skipped ${count("skipped")}`,
+    `  ok ${count("ok")} | bug ${count("bug")} | check ${count("check")} | access ${count("access")} | setup ${count("setup")} | limitation ${count("limitation")} | retry ${count("retry")} | skipped ${count("skipped")}`,
     "",
-    "bug: our server failed (internal error). check: refused as invalid or not found (our arguments or a real bug). access: the platform refused access (e.g. Explorer developer token). retry: rate limit or outage.",
+    "bug: our server failed (internal error). check: refused as invalid or not found (our arguments or a real bug). access: the platform refused access (e.g. Explorer developer token). setup: needs an account linked or a server setting. retry: rate limit or outage.",
     "",
   ];
-  const order: Verdict[] = ["bug", "check", "retry", "access", "limitation", "skipped"];
+  const order: Verdict[] = ["bug", "check", "retry", "access", "setup", "limitation", "skipped"];
   for (const v of order) {
     const rs = results.filter((r) => r.verdict === v);
     if (!rs.length) continue;

@@ -272,7 +272,10 @@ export const getAutomatedAssetPerformance = googleRead({
       queries.push(ads.query(q, { maxRows: 10_000 }).then((rows) => ({ view: "campaign", rows })));
     }
     if (a.view !== "campaign") {
-      const q = new Gaql().select("channel_aggregate_asset_view.advertising_channel_type", "channel_aggregate_asset_view.field_type", "channel_aggregate_asset_view.asset_source", ...assetFields, ...METRICS).from("channel_aggregate_asset_view");
+      // Google refuses every metric when asset.* fields are selected from channel_aggregate_asset_view ("could not support
+      // requested resources: 'ASSET'", checked live 2026-12-02), so only the asset's resource name is selected here and its
+      // type and content are read from the asset resource below.
+      const q = new Gaql().select("channel_aggregate_asset_view.advertising_channel_type", "channel_aggregate_asset_view.field_type", "channel_aggregate_asset_view.asset_source", "channel_aggregate_asset_view.asset", ...METRICS).from("channel_aggregate_asset_view");
       for (const f of filters("channel_aggregate_asset_view")) q.where(f);
       queries.push(ads.query(q, { maxRows: 10_000 }).then((rows) => ({ view: "channel", rows })));
     }
@@ -286,13 +289,13 @@ export const getAutomatedAssetPerformance = googleRead({
           campaign_id: view === "campaign" ? str(r, "campaign.id") : null,
           campaign_name: view === "campaign" ? str(r, "campaign.name") : null,
           channel_type: view === "channel" ? str(r, `${res}.advertising_channel_type`) : null,
-          asset_id: String(pick(r, "asset.id") ?? ""),
-          asset_type: str(r, "asset.type"),
+          asset_id: view === "channel" ? (tailId(pick(r, `${res}.asset`)) ?? "") : String(pick(r, "asset.id") ?? ""),
+          asset_type: view === "channel" ? null : str(r, "asset.type"),
           field_type: str(r, `${res}.field_type`),
           source: str(r, `${res}.asset_source`),
         };
         const key = [g.view, g.campaign_id, g.channel_type, g.asset_id, g.field_type, g.source].join("|");
-        const cur = acc.get(key) ?? { ...g, content: assetContent(r), t: zero() };
+        const cur = acc.get(key) ?? { ...g, content: view === "channel" ? {} : assetContent(r), t: zero() };
         add(cur.t, r);
         acc.set(key, cur);
       }
@@ -300,7 +303,18 @@ export const getAutomatedAssetPerformance = googleRead({
     const all = [...acc.values()]
       .map(({ t, ...g }) => ({ ...g, performance: perf(t) }))
       .sort((x, y) => y.performance.impressions - x.performance.impressions || y.performance.cost - x.performance.cost || x.asset_id.localeCompare(y.asset_id) || x.view.localeCompare(y.view));
-    return { period: period(a), rows: all.slice(0, a.limit), truncated: all.length > a.limit };
+    const rows = all.slice(0, a.limit);
+    // Type and content of the channel rows' assets, in one read of the asset resource.
+    const ids = [...new Set(rows.filter((r) => r.view === "channel" && r.asset_id).map((r) => r.asset_id))];
+    if (ids.length) {
+      const q = new Gaql().select(...assetFields).from("asset").where(`asset.id IN ${lit.list(ids.map(lit.id))}`);
+      const details = new Map((await ads.query(q, { maxRows: ids.length })).map((r) => [String(pick(r, "asset.id") ?? ""), r]));
+      for (const row of rows) {
+        const d = row.view === "channel" ? details.get(row.asset_id) : undefined;
+        if (d) Object.assign(row, { asset_type: str(d, "asset.type"), content: assetContent(d) });
+      }
+    }
+    return { period: period(a), rows, truncated: all.length > a.limit };
   },
 });
 

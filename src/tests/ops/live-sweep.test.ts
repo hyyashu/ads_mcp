@@ -39,7 +39,9 @@ describe("live read sweep", () => {
   });
 
   it("classifies failures and finds ids in list results", () => {
-    expect([undefined, "internal", "invalid_argument", "platform_permission_denied", "unsupported", "quota_exceeded"].map(verdictOf)).toEqual(["ok", "bug", "check", "access", "limitation", "retry"]);
+    expect([undefined, "internal", "invalid_argument", "platform_permission_denied", "unsupported", "quota_exceeded"].map((c) => verdictOf(c))).toEqual(["ok", "bug", "check", "access", "limitation", "retry"]);
+    expect(verdictOf("invalid_argument", "No Search Console site is linked to this Google Ads account. Link one on the Connections page (owners and admins), or pass site_account_id.")).toBe("setup");
+    expect(verdictOf("unsupported", "Video validation needs the YouTube Data API: the server operator must set YOUTUBE_API_KEY.")).toBe("setup");
     expect(firstId({ returned: 1, pages: [{ page_id: "9", name: "P" }] }, "page")).toBe("9");
     expect(firstId({ campaigns: [{ id: "7" }] })).toBe("7");
     expect(firstId({ campaigns: [] })).toBeUndefined();

@@ -13,6 +13,7 @@ let links: { campaign?: string; adGroup?: string; asset: string; fieldType: stri
 let campaigns: Record<string, any>[];
 let leads: Record<string, any>[];
 let aggregate: { campaign: Record<string, any>[]; channel: Record<string, any>[] };
+let aggregateAssets: { asset: Record<string, any> }[] = [];
 let queries: string[];
 let nextId = 1000;
 let mutates: any[][];
@@ -43,7 +44,15 @@ const fake: FetchLike = async (url, init) => {
     }
     if (q.includes("FROM lead_form_submission_data")) return J({ results: leads.map((l) => ({ leadFormSubmissionData: l })) });
     if (q.includes("FROM campaign_aggregate_asset_view")) return J({ results: aggregate.campaign });
-    if (q.includes("FROM channel_aggregate_asset_view")) return J({ results: aggregate.channel });
+    if (q.includes("FROM channel_aggregate_asset_view")) {
+      // Like Google: no metric can be selected together with asset.* fields from this view.
+      if (/\basset\.\w/.test(q.split(/\bFROM\b/)[0]!)) return J({ error: { code: 400, status: "INVALID_ARGUMENT", message: "Cannot select or filter on the following metrics: 'impressions'(could not support requested resources: 'ASSET')" } }, 400);
+      return J({ results: aggregate.channel });
+    }
+    if (/FROM asset\b/.test(q) && q.includes("asset.id IN")) {
+      const ids = [...(/asset\.id IN \(([^)]*)\)/.exec(q)?.[1] ?? "").matchAll(/\d+/g)].map((m) => m[0]);
+      return J({ results: aggregateAssets.filter((x) => ids.includes(x.asset.id)) });
+    }
     return J({ results: [] });
   }
   if (path.endsWith("googleAds:mutate")) {
@@ -521,14 +530,18 @@ describe("get_automated_asset_performance", () => {
       { campaign: { id: "11", name: "Brand" }, campaignAggregateAssetView: { fieldType: "HEADLINE", assetSource: "AUTOMATICALLY_CREATED" }, asset: { id: "900", type: "TEXT", textAsset: { text: "Shop now" } }, ...met(500, 20, 10, 1) },
       { campaign: { id: "11", name: "Brand" }, campaignAggregateAssetView: { fieldType: "HEADLINE", assetSource: "ADVERTISER" }, asset: { id: "901", type: "TEXT", textAsset: { text: "Acme shoes" } }, ...met(800, 30, 15, 2) },
     ];
-    aggregate.channel = [{ channelAggregateAssetView: { advertisingChannelType: "SEARCH", fieldType: "HEADLINE", assetSource: "AUTOMATICALLY_CREATED" }, asset: { id: "900", type: "TEXT", textAsset: { text: "Shop now" } }, ...met(700, 25, 12) }];
+    aggregate.channel = [{ channelAggregateAssetView: { advertisingChannelType: "SEARCH", fieldType: "HEADLINE", assetSource: "AUTOMATICALLY_CREATED", asset: `${C}/assets/900` }, ...met(700, 25, 12) }];
+    aggregateAssets = [{ asset: { id: "900", type: "TEXT", textAsset: { text: "Shop now" } } }];
   });
 
   it("reports per campaign and per channel with the asset source", async () => {
     const d = (await kit.run("get_automated_asset_performance", { date_range: "LAST_7_DAYS" })).data as any;
     expect(d.rows).toHaveLength(3);
     expect(d.rows[0]).toMatchObject({ view: "campaign", campaign_id: "11", campaign_name: "Brand", channel_type: null, asset_id: "901", source: "ADVERTISER", field_type: "HEADLINE", content: { text: "Acme shoes" }, performance: { impressions: 800, clicks: 30, cost: 15, conversions: 2 } });
-    expect(d.rows[1]).toMatchObject({ view: "channel", campaign_id: null, channel_type: "SEARCH", asset_id: "900", source: "AUTOMATICALLY_CREATED", asset_type: "TEXT" });
+    expect(d.rows[1]).toMatchObject({ view: "channel", campaign_id: null, channel_type: "SEARCH", asset_id: "900", source: "AUTOMATICALLY_CREATED", asset_type: "TEXT", content: { text: "Shop now" }, performance: { impressions: 700, clicks: 25, cost: 12 } });
+    // The channel view selects only the asset's resource name; type and content come from one read of the asset resource.
+    expect(queries.some((q) => q.includes("FROM channel_aggregate_asset_view") && q.includes("channel_aggregate_asset_view.asset") && !/SELECT[^]*\basset\.id[^]*FROM channel_aggregate_asset_view/.test(q))).toBe(true);
+    expect(queries.some((q) => /FROM asset\b/.test(q) && q.includes("asset.id IN (900)"))).toBe(true);
     expect(d.period).toBe("LAST_7_DAYS");
     expect(queries.some((q) => q.includes("FROM campaign_aggregate_asset_view") && q.includes("segments.date DURING LAST_7_DAYS"))).toBe(true);
     expect(queries.some((q) => q.includes("FROM channel_aggregate_asset_view"))).toBe(true);
