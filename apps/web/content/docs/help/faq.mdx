@@ -1,0 +1,40 @@
+---
+title: "FAQ"
+description: "Common questions about JackOfAds, MCP, approvals, pricing and supported platforms."
+---
+
+## What is an MCP server?
+
+The Model Context Protocol (MCP) is the open standard AI apps like Claude and ChatGPT use to call outside tools. You add JackOfAds once in your AI app's connector settings; it can then read and manage the accounts you connected.
+
+## Can my AI change my ads without me?
+
+No. Every change waits in your approval queue until an owner or admin approves it in the dashboard. The only exception is an [automation rule](/docs/concepts/automation-rules) an owner turns on for small pauses or budget changes within set limits. Removals and large changes always wait.
+
+## Which AI apps work?
+
+Claude, ChatGPT, Claude Code, Cursor, Codex, and any other app that supports remote MCP servers with OAuth. See [Other MCP clients](/docs/ai-apps/other-clients).
+
+## Which platforms are supported?
+
+Google Ads, Meta Ads, Google Search Console, Google Analytics 4, Google Tag Manager and Bing Webmaster Tools. See the [tool reference](/docs/tools).
+
+## Do you store my ad data?
+
+No. Reports are fetched live and returned to your AI app. See [Security and privacy](/docs/help/security-and-privacy).
+
+## Why did Google refuse a change before I could approve it?
+
+Google Ads changes are checked by Google when they are proposed. If Google would refuse one, for example because a conversion action is managed by Google, you see Google's reason straight away instead of a failed approval later.
+
+## Why do I get "not allowed for use with explorer access"?
+
+Some Google Ads API methods, such as the Keyword Planner, need a higher Google Ads API access level than Explorer. The tool reports it as `platform_permission_denied`.
+
+## How much does it cost?
+
+JackOfAds is free during early access. See [Pricing](/pricing).
+
+## Something looks wrong. How do I report it?
+
+Ask your AI app to report it to the JackOfAds team; it uses [`report_tool_problem`](/docs/concepts/problem-reports) and shows you the text first.

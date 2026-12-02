@@ -1,0 +1,19 @@
+---
+title: "Other MCP clients"
+description: "Connect any MCP client that supports remote servers over Streamable HTTP with OAuth."
+---
+
+JackOfAds works with any MCP client that supports:
+
+- **Remote servers over Streamable HTTP** at `https://ads-mcp.anantron.com/mcp`.
+- **OAuth 2.1 with PKCE** for sign-in. The server publishes its metadata at `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`, and supports dynamic client registration, so most clients set themselves up from the address alone.
+
+When the client opens the sign-in page, sign in to JackOfAds and choose **Allow**. Owners and admins can choose read only or read and propose changes.
+
+## Read only connections
+
+A connection authorised read only never lists the tools that change accounts, so the AI app cannot even propose a change. Use it for reporting-only setups and for team members.
+
+## Responses
+
+Every tool returns a JSON envelope with `ok`, then `data` on success, `error` on failure or `approval` for a pending change, and `meta` (platform, account currency and time zone, and a `request_id`). See [Errors](/docs/concepts/errors).

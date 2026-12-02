@@ -1,0 +1,29 @@
+---
+title: "Automation rules"
+description: "Let small, low-risk changes apply without waiting for a person, within limits the workspace owner sets. Off by default."
+---
+
+By default every change waits for a person. An owner can turn on **automation rules** for two kinds of low-risk change. Rules are edited by an owner in the dashboard ([Automation](/dashboard/automation)), never through an AI app.
+
+## The rules
+
+| Rule | What it covers | Settings |
+| --- | --- | --- |
+| **Pause** | Pausing campaigns, ad groups, ads or keywords. Pausing stops spend. | On or off |
+| **Budget** | Daily budget changes | Maximum increase in percent, maximum increase in the account's currency (both apply), and whether decreases are allowed |
+| **Daily cap** | All changes applied by rules | Up to this many per workspace per day (UTC). Default 20. |
+
+A change is applied automatically only when **every** setting it changes is covered by an enabled rule.
+
+## Never automated
+
+- Removals.
+- Enabling anything (it can start spend).
+- Changes to more than 20 items at once.
+- Changes whose before and after values the tool does not report.
+- Money changes when the account's currency is unknown.
+- Anything over the daily cap.
+
+## What you see
+
+An automatically approved change is applied straight away, and your AI is told which rule approved it. It appears in the [Activity](/dashboard/activity) log with the rule's name instead of a person. If applying it fails, the AI is told and the change is recorded like any failed approval.

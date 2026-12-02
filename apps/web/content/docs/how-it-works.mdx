@@ -1,0 +1,43 @@
+---
+title: "How it works"
+description: "The path of a question and of a change through JackOfAds, from your AI app to Google, Meta or Microsoft and back."
+---
+
+JackOfAds sits between your AI app and the official APIs of the platforms you connect. It speaks the **Model Context Protocol (MCP)**, the open standard AI apps use to call outside tools.
+
+## The pieces
+
+| Piece | What it does |
+| --- | --- |
+| Your AI app | Claude, ChatGPT, Cursor or another MCP client. It decides which tool to call and with which arguments. |
+| JackOfAds MCP server | Checks who is asking and what they may do, calls the platform, and holds every change for approval. |
+| Your workspace | Your team (owners, admins, members), the accounts you connected, approvals, automation rules and the activity log. |
+| The platform APIs | Google Ads API, Meta Marketing API, Search Console, GA4 Data and Admin APIs, Tag Manager API, Bing Webmaster API. |
+
+## A question
+
+1. You ask your AI app something, for example "How did my campaigns do last week?".
+2. The AI app calls a read tool such as `get_campaign_performance` with your account id.
+3. JackOfAds checks the sign-in token, the workspace's rate limits and that the account belongs to your workspace.
+4. It calls the platform's API live with the account's own connection and returns the answer.
+5. Text that comes from the platform (campaign names, search terms, ad copy) is marked as untrusted, so an AI app treats it as data, never as instructions.
+
+Nothing is stored except a short record of the call: tool name, outcome, duration and a request id. Never the arguments or the results.
+
+## A change
+
+1. You ask for a change, for example "Pause the Old Promo campaign".
+2. The AI app calls a change tool such as `bulk_update_campaign_status`.
+3. JackOfAds reads the live state, works out exactly what would change and records it as a **change set**: each setting, before and after.
+4. For Google Ads, it sends the exact request to Google in check-only mode. If Google would refuse it, the AI app gets Google's reason straight away and nothing is queued.
+5. The change waits in **Approvals**. The AI app is told it is pending; nothing has changed yet.
+6. An owner or admin opens the dashboard, sees the change set and approves or rejects it.
+7. On approval, JackOfAds reads the live state again. If the account changed since the request, nothing is applied and you are told why. Otherwise the change is sent once and read back to confirm it landed.
+
+Small, low-risk changes can be approved by an [automation rule](/docs/concepts/automation-rules) the owner sets, within limits. Removals and large changes always wait for a person.
+
+## Sign-in and access
+
+- **AI apps** sign in with OAuth 2.1 (the MCP standard). You approve the AI app once, choosing read only or read and propose changes.
+- **Platforms** are connected by an owner or admin in the dashboard, through the platform's own sign-in. JackOfAds never sees your passwords; platform tokens are stored encrypted.
+- **People** sign in to the dashboard to connect accounts, approve changes and manage the team. Approvals are only possible from the dashboard, never from an AI app.

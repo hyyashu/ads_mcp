@@ -1,0 +1,36 @@
+---
+title: "Google Ads"
+description: "Connect Google Ads to JackOfAds and let your AI app report on and propose changes to campaigns, ad groups, ads, keywords, budgets, bids, assets and conversions."
+---
+
+JackOfAds uses the official **Google Ads API**. Your AI can report on anything in the account, find wasted spend, and propose changes to campaigns, ad groups, ads, keywords, budgets, bids, assets, audiences, Performance Max asset groups, conversions and experiments. See all [Google Ads tools](/docs/tools/google-ads).
+
+## Connect
+
+1. In the dashboard, open [Connections](/dashboard/connections) and choose **Connect** next to Google Ads.
+2. Choose **Read only** or **Allow changes**.
+3. Sign in with the Google account that can open the ad account, and allow access.
+4. Every account that login can open is connected, including accounts under a manager (MCC) account.
+
+JackOfAds asks for one Google permission: managing your Google Ads data (`adwords`). It is the only scope Google offers for the Google Ads API; with a read only connection, JackOfAds lists no change tools.
+
+## Changes are checked by Google first
+
+When your AI proposes a Google Ads change, JackOfAds sends the exact request to Google in check-only mode (`validate_only`). Google checks field values, policies and whether the resource can be changed at all, and applies nothing. If Google would refuse it, your AI gets Google's reason straight away and nothing is queued for approval. After approval the same request is sent for real.
+
+A few services have no check-only mode in the Google Ads API, so these changes are checked by Google only when they run: account user access and invitations, Merchant Center linking, and applying or dismissing recommendations.
+
+## Good to know
+
+- **Explorer access.** Some Google Ads API methods need Basic or Standard API access, for example the Keyword Planner behind `research_keywords`. On Explorer access Google refuses them with a permission error.
+- **Auction insights** are only returned to API projects Google has granted access to.
+- **Video campaigns** cannot be created through the Google Ads API. Use a Demand Gen campaign (`create_demandgen_campaign`) to run video ads on YouTube.
+- **Conversion actions Google manages**, such as the ones created by linking a YouTube channel, cannot be changed through the API. To stop bidding on them, change the conversion goals with `update_conversion_goals`.
+- **New ads are created paused**, so they cannot spend until a separate, approved resume.
+- **Combined tools** such as paid and organic overlap need a Search Console site or GA4 property [linked](/docs/concepts/connecting-accounts#linking-accounts) to the Google Ads account.
+
+## Try
+
+- Which search terms wasted money in the last 30 days? Block the worst ones as phrase-match negatives.
+- Why did cost per conversion jump on the Brand campaign this week?
+- Show Performance Max search terms for the Spring Sale campaign and flag irrelevant ones.

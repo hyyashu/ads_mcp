@@ -1,0 +1,29 @@
+---
+title: "Meta Ads"
+description: "Connect Meta Ads (Facebook and Instagram) to JackOfAds for campaign, ad set, ad, creative, audience, catalog and lead form reporting and approved changes."
+---
+
+JackOfAds uses the official **Meta Marketing API**. Your AI can report on campaigns, ad sets and ads, spot creative fatigue and wasted spend, read audiences, pixels, catalogs and lead forms, and propose new campaigns, ad sets and ads or changes to them. See all [Meta Ads tools](/docs/tools/meta-ads).
+
+<Callout title="Rolling out">
+Meta connections are being enabled. If the Connections page does not offer Meta yet, it is not switched on for your workspace.
+</Callout>
+
+## Connect
+
+1. Open [Connections](/dashboard/connections) and choose **Connect** next to Meta Ads.
+2. Choose **Read only** or **Allow changes**.
+3. Sign in with Facebook and choose the ad accounts, Pages and businesses to share.
+
+## Permissions
+
+| Access | Meta permissions |
+| --- | --- |
+| Read only | `ads_read`, `business_management`, `pages_show_list`, `pages_read_engagement`, `catalog_management`, `instagram_basic`, `leads_retrieval` |
+| Allow changes | The above plus `ads_management` and `pages_manage_ads` |
+
+## Good to know
+
+- **New campaigns are created paused**, so nothing spends until a separate, approved resume.
+- **Lead form submissions** contain personal data; only the fields you ask for are returned.
+- Disconnecting revokes the app's permissions on Facebook and deletes the stored token. Meta's data deletion callback is supported; see [Security and privacy](/docs/help/security-and-privacy).

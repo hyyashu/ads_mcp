@@ -1,0 +1,36 @@
+---
+title: "Cursor"
+description: "Add JackOfAds to Cursor as a remote MCP server and use it in Agent mode."
+---
+
+<Steps>
+<Step>
+
+### Add the server
+
+Open **Cursor Settings → MCP → Add new MCP server**, or edit `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "jackofads": { "url": "https://ads-mcp.anantron.com/mcp" }
+  }
+}
+```
+
+</Step>
+<Step>
+
+### Sign in
+
+Cursor shows **Needs login** next to jackofads. Sign in and choose **Allow**.
+
+</Step>
+<Step>
+
+### Ask
+
+Ask in Agent mode.
+
+</Step>
+</Steps>

@@ -1,0 +1,17 @@
+---
+title: "Tag Manager"
+description: "Connect Google Tag Manager to JackOfAds to audit containers and tracking, and to propose tags, triggers and published versions for approval."
+---
+
+JackOfAds uses the official **Tag Manager API**. Your AI can list and audit tags, triggers and variables, check what is live and what is pending in a workspace, audit tracking across Google Ads, GA4 and Tag Manager, and propose new or changed tags and triggers, versions and publishing. See all [Tag Manager tools](/docs/tools/tag-manager).
+
+## Connect
+
+1. Open [Connections](/dashboard/connections) and choose **Connect** next to Tag Manager.
+2. Sign in with a Google account that can open the container, and allow the Tag Manager permissions.
+3. Every container that login can open is connected, as `accounts/123/containers/456`.
+
+## Good to know
+
+- Changes are made in a workspace. Creating a version and publishing it are separate changes, each waiting for [approval](/docs/concepts/approvals); nothing goes live until a publish is approved.
+- Google allows 25 Tag Manager requests per 100 seconds per API project, shared by everyone, so large audits can take a moment.

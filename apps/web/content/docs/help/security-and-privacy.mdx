@@ -1,0 +1,30 @@
+---
+title: "Security and privacy"
+description: "How JackOfAds protects your accounts and data: approvals, encrypted tokens, no stored ad data, what is logged, error monitoring and data deletion."
+---
+
+## Your accounts
+
+- **A person approves every change.** Enforced by the server, not by asking the AI to behave. See [Approvals](/docs/concepts/approvals).
+- **Read only when you want it.** Connect read only, or let an AI app sign in read only, and change tools are not even listed.
+- **Least access.** Members only ever get read access. Only owners change automation rules.
+
+## Your data
+
+- **Ad and analytics data is not stored.** Reports, metrics, search terms and lead records are fetched live and returned to your AI app. They are not written to our database or logs.
+- **Tokens are encrypted** with AES-256-GCM and kept per workspace. JackOfAds never sees your platform passwords.
+- **What we store:** your workspace and team (names, emails, roles), encrypted platform tokens, connected account ids and names, pending and past approvals with their change sets, automation rules, the activity log, and 30 days of call records (tool, platform, outcome, duration, request id and error summaries with credentials removed). Never tool arguments or results.
+- **Problem reports** you approve are kept until your workspace is deleted. See [Problem reports](/docs/concepts/problem-reports).
+- **Error monitoring.** Failures and problem reports are sent to PostHog, our error monitoring provider: tool and platform names, error codes, platform error messages with credentials removed, internal ids, request ids and timings, and the text of problem reports you approved. Never tool arguments or results, reports or metrics, emails or credentials. IP geolocation is off.
+
+## Google user data
+
+JackOfAds' use of information received from Google APIs adheres to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements. Google data is never sold, never used for advertising, and never used to train AI models.
+
+## Deleting data
+
+- **Disconnect** a platform on [Connections](/dashboard/connections): the token is revoked with Google or Meta and deleted.
+- **Revoke** an AI app's access in [Settings](/dashboard/settings).
+- **Meta users** can remove the app in Facebook settings; Meta's data deletion callback deletes the stored data and gives a confirmation code you can check on the [data deletion](/data-deletion) page.
+
+Full details are in the [Privacy Policy](/privacy) and [Terms](/terms).

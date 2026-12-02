@@ -1,0 +1,48 @@
+---
+title: "Approvals"
+description: "Every change your AI proposes waits in an approval queue until an owner or admin approves it. How change sets, risk levels, checks and outcomes work."
+---
+
+JackOfAds is built so an AI can do the work on your accounts **without being able to change anything on its own**. Every tool that would change an account returns a pending approval instead of applying the change.
+
+## What happens when your AI asks for a change
+
+1. **The live state is read.** JackOfAds reads the current values of everything the change touches.
+2. **A change set is recorded.** Each setting that would change, with its value before and after, and the unit (money in the account's currency, percentages, text).
+3. **Google checks it (Google Ads).** The exact request is sent to Google in check-only mode (`validate_only`). Google checks field values, policies and whether the resource can be changed at all, and changes nothing. If Google would refuse, your AI gets Google's reason straight away and nothing is queued.
+4. **It waits.** Your AI is told the change is pending and given an approval id. Nothing has changed.
+5. **A person decides.** An owner or admin opens [Approvals](/dashboard/approvals), reviews the change set and approves or rejects it. Removals ask for a second confirmation.
+6. **It is checked again and runs once.** Just before running, the live state is read again. If anything changed since the request, nothing is applied and you are told to request it again. Otherwise the change is sent once and read back to confirm it landed.
+
+<Callout title="An AI can never approve its own change">
+Approvals only happen in the dashboard, signed in as a person, with same-site checks. The tokens AI apps use cannot reach the approval endpoints at all, and nothing an AI writes in a chat counts as an approval.
+</Callout>
+
+## Risk levels
+
+| Level | Examples | Who can approve |
+| --- | --- | --- |
+| **Change** | Pausing, lowering a budget, renaming, adding negative keywords | Owner or admin |
+| **High impact** | Enabling (can start spend), raising a budget or bid, changing conversion goals, changes to more than 20 items | Owner or admin |
+| **Removes** | Removing keywords, ads, ad groups, assets | Owner or admin, with a second confirmation |
+
+The level is worked out from the change set, not only from the tool: lowering a budget with `update_campaign` is a change, raising it is high impact.
+
+## Statuses
+
+| Status | Meaning |
+| --- | --- |
+| `pending` | Waiting for a person. Requests expire after 24 hours. |
+| `executed` | Applied and confirmed by reading it back. |
+| `rejected` | A person rejected it. Nothing changed. |
+| `failed` | The platform refused it, or the account changed since the request. Nothing changed. |
+| `expired` | Nobody decided within 24 hours. Nothing changed. |
+| `unknown_outcome` | The request was sent but the result could not be confirmed (for example a timeout). JackOfAds never retries it blindly: it checks the platform again later and records whether it landed. |
+
+## Asking twice
+
+The same change (same workspace, account, tool and arguments) can only be pending once. Asking again returns the existing request. A change that was just applied is not queued again.
+
+## Automation
+
+An owner can let small, low-risk changes apply without a person, within limits. See [Automation rules](/docs/concepts/automation-rules).

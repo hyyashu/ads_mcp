@@ -1,0 +1,19 @@
+{
+  "title": "JackOfAds docs",
+  "pages": [
+    "---Getting started---",
+    "index",
+    "how-it-works",
+    "quickstart",
+    "---Connect your AI app---",
+    "...ai-apps",
+    "---Concepts---",
+    "...concepts",
+    "---Platforms---",
+    "...platforms",
+    "---Reference---",
+    "tools",
+    "---Help---",
+    "...help"
+  ]
+}

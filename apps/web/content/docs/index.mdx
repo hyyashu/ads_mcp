@@ -1,0 +1,41 @@
+---
+title: "Introduction"
+description: "JackOfAds connects Claude, ChatGPT, Cursor and other AI apps to your ad and search accounts. Your AI reads, analyses and proposes changes; a person approves every change."
+---
+
+JackOfAds is a hosted **MCP server**. You add it to the AI app you already use and connect your accounts once. From then on you can ask about your ads and search traffic in your own words, and ask for changes.
+
+<Cards>
+  <Card title="Quickstart" href="/docs/quickstart" description="From sign-up to your first answer in five minutes." />
+  <Card title="How it works" href="/docs/how-it-works" description="What happens between your question and the ad platform." />
+  <Card title="Approvals" href="/docs/concepts/approvals" description="Why no change runs until a person approves it." />
+  <Card title="Tool reference" href="/docs/tools" description="Every tool, its parameters and whether it changes anything." />
+</Cards>
+
+## What you can connect
+
+| Platform | What your AI can do |
+| --- | --- |
+| [Google Ads](/docs/platforms/google-ads) | Reports, search terms, wasted spend, campaigns, ads, keywords, budgets, bids, assets, Performance Max, conversions |
+| [Meta Ads](/docs/platforms/meta-ads) | Campaigns, ad sets, ads, creatives, audiences, catalogs, pixels, lead forms |
+| [Search Console](/docs/platforms/search-console) | Queries, pages, indexing, sitemaps, URL inspection |
+| [Google Analytics 4](/docs/platforms/google-analytics) | Reports, channels, landing pages, conversions, funnels |
+| [Tag Manager](/docs/platforms/tag-manager) | Tags, triggers, variables, versions, tracking audits |
+| [Bing Webmaster Tools](/docs/platforms/bing-webmaster) | Search performance, keywords, crawling, sitemaps, URL submission |
+
+## What makes it different
+
+- **A person approves every change.** Tools that would change an account never apply anything themselves. The server records exactly what would change, before and after, and holds it until an owner or admin approves it in the browser. An AI app cannot approve its own changes. See [Approvals](/docs/concepts/approvals).
+- **Checked before you approve.** Google Ads changes are sent to Google in check-only mode when they are proposed, so a change Google would refuse is reported straight away instead of waiting for you.
+- **Live data, not stored.** Reports and metrics are fetched from the platforms when you ask and returned to your AI app. They are not kept in our database. See [Security and privacy](/docs/help/security-and-privacy).
+- **Works with any MCP client.** Claude, ChatGPT, Claude Code, Cursor, Codex and any other app that supports remote MCP servers with OAuth.
+
+## Ask anything
+
+> Which search terms wasted money in the last 30 days? Block the worst ones as phrase-match negatives.
+
+> Why did cost per conversion jump on the Brand campaign this week?
+
+> Which pages lost the most Google clicks this month compared with last month?
+
+Read tools answer straight away. Change tools return a pending approval; you approve it on the [Approvals](/dashboard/approvals) page and the change runs once.

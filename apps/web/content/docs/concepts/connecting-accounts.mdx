@@ -1,0 +1,33 @@
+---
+title: "Connecting accounts"
+description: "How to connect Google Ads, Meta Ads, Search Console, GA4, Tag Manager and Bing to JackOfAds, read-only or with changes, and how to disconnect."
+---
+
+Owners and admins connect accounts on the [Connections](/dashboard/connections) page. You sign in with the platform itself, so JackOfAds never sees your password; it receives a token the platform issues, stored encrypted.
+
+## Read only or allow changes
+
+When you connect, choose:
+
+- **Read only**: reports and analysis only. Tools that change the account are not even listed to your AI app.
+- **Allow changes**: your AI can also propose changes. Every change still waits for [approval](/docs/concepts/approvals).
+
+## Google products
+
+Google asks for permission separately for each product. Connecting Google Ads does not give access to Search Console, Google Analytics or Tag Manager: connect each one you use. You can use the same Google account for all of them.
+
+## Adding more accounts
+
+Every account the signed-in user can open is connected. To add accounts from another login, choose **Add accounts** and sign in with that login. Manager (MCC) accounts are supported for Google Ads.
+
+## Linking accounts
+
+Some tools join data from two platforms, for example paid and organic search overlap (Google Ads with Search Console) or landing page quality (Google Ads with GA4). Link the accounts that belong together on the Connections page. The tool then finds the linked account automatically; without a link it asks for one.
+
+## Disconnecting
+
+Choose **Disconnect** next to a connection. JackOfAds revokes the token with the platform where the platform supports it (Google, Meta) and deletes it. To remove everything, see [Security and privacy](/docs/help/security-and-privacy).
+
+## Reconnecting
+
+If a platform revokes access or a password changes, tools for that account fail with `auth_expired`, and the Connections page shows **Reconnect**. Connect again with the same login; the accounts move onto the new connection.

@@ -60,7 +60,7 @@ export function SiteFooter() {
           <p className="max-w-[280px] text-sm text-ink-muted">Your AI runs your ads and search accounts. You approve every change.</p>
         </div>
         {col("Platforms", PLATFORMS.map((p) => ({ href: `/${p.slug}`, label: p.short })))}
-        {col("AI apps", CLIENTS.map((c) => ({ href: `/docs/${c.slug}`, label: c.name })))}
+        {col("AI apps", CLIENTS.map((c) => ({ href: `/docs/ai-apps/${c.slug}`, label: c.name })))}
         {col("Resources", [
           { href: "/docs/quickstart", label: "Quickstart" },
           { href: "/use-cases", label: "Use cases" },

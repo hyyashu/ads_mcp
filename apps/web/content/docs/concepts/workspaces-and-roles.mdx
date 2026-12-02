@@ -1,0 +1,25 @@
+---
+title: "Workspaces and roles"
+description: "A workspace holds your team, connected accounts, approvals, automation rules and activity log. What owners, admins and members can do."
+---
+
+Everything in JackOfAds belongs to a **workspace**: the people, the connected accounts, pending and past approvals, automation rules and the activity log. Workspaces are fully separate; an id from another workspace is simply not found.
+
+## Roles
+
+| | Owner | Admin | Member |
+| --- | --- | --- | --- |
+| Use JackOfAds from an AI app | Yes | Yes | Yes, read only |
+| Propose changes from an AI app | Yes | Yes | No |
+| Approve or reject changes | Yes | Yes | No |
+| Connect and disconnect accounts, link accounts | Yes | Yes | No |
+| Revoke AI app access and tokens | Yes | Yes | No |
+| Change automation rules | Yes | No | No |
+
+## AI app access
+
+Each AI app you sign in from is listed under [Settings](/dashboard/settings) with its access (read only, or read and propose changes). Revoke any of them there; the app has to sign in again.
+
+## Activity log
+
+The [Activity](/dashboard/activity) page records who requested each change, who approved it (or which rule did), and what the platform replied. Tool arguments and ad content are never written to it.

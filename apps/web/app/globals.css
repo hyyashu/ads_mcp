@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* Fumadocs (the docs at /docs). Its colors are mapped onto the design tokens below. */
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
 
 /* Dark mode follows the OS, the same way the design-system tokens below switch (no .dark class). */
 @custom-variant dark (@media (prefers-color-scheme: dark));
@@ -40,6 +43,35 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--brand);
   --radius: 0.75rem;
+}
+
+/*
+ * Fumadocs colors, mapped onto the design tokens so the docs follow the site's light/dark switch (the OS setting).
+ * Listed for .dark too: Fumadocs sets its own values there, and the docs never set that class (no theme switcher).
+ */
+:root,
+.dark {
+  --color-fd-background: var(--bg);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--surface-muted);
+  --color-fd-muted-foreground: var(--ink-muted);
+  --color-fd-popover: var(--surface);
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--surface);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: var(--border);
+  --color-fd-primary: var(--brand);
+  --color-fd-primary-foreground: var(--on-brand);
+  --color-fd-secondary: var(--surface-muted);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: var(--brand-wash);
+  --color-fd-accent-foreground: var(--brand-ink);
+  --color-fd-ring: var(--brand);
+}
+.dark #nd-sidebar {
+  --color-fd-muted: var(--surface-muted);
+  --color-fd-secondary: var(--surface-muted);
+  --color-fd-muted-foreground: var(--ink-muted);
 }
 
 @theme inline {

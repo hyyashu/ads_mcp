@@ -1,0 +1,21 @@
+---
+title: "Problem reports"
+description: "Report a wrong answer, an error or a missing capability to the JackOfAds team from your AI app with report_tool_problem."
+---
+
+If a tool gives an answer that looks wrong, fails in a way that seems to be our fault, or cannot do something you need, ask your AI app to report it. It uses the [`report_tool_problem`](/docs/tools/google-ads/report-tool-problem) tool.
+
+> That number looks wrong. Report it to the JackOfAds team.
+
+## What is sent
+
+Your AI app shows you the exact text before sending it, and sends it only if you agree. A report holds:
+
+- A category: wrong result, error, missing capability, slow, or other.
+- What went wrong and what you expected, in plain words.
+- The tool name and the request id of the response it is about.
+- How that call ended (its outcome and error code), looked up in your own workspace's records.
+
+It never includes the call's arguments or results. Passwords and tokens in the text are removed. Each workspace can send 20 reports a day.
+
+You get a report id back; quote it if you contact support.

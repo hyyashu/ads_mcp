@@ -1,0 +1,17 @@
+---
+title: "Google Analytics 4"
+description: "Connect Google Analytics 4 to JackOfAds for traffic, channel, landing page, conversion and funnel reports, and key event and audience setup."
+---
+
+JackOfAds uses the official **Google Analytics Data and Admin APIs**. Your AI can run any GA4 report (including pivot and funnel reports), look at channels, campaigns and landing pages, audit UTM tagging, compare conversions with Google Ads, and propose key events, custom dimensions and audiences. See all [GA4 tools](/docs/tools/google-analytics).
+
+## Connect
+
+1. Open [Connections](/dashboard/connections) and choose **Connect** next to Google Analytics.
+2. Sign in with a Google account that can open the property, and allow the Analytics permission.
+3. Every GA4 property that login can open is connected, as `properties/123456789`.
+
+## Good to know
+
+- `get_ga4_metadata` lists the dimensions and metrics a property supports, including custom ones; `run_ga4_report` takes their API names.
+- Link the property to your Google Ads account on the Connections page to use `audit_ad_landing_pages` and the conversion comparison tools.
