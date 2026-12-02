@@ -1,0 +1,55 @@
+---
+title: "What is MCP? A plain-English guide for advertisers"
+description: "The Model Context Protocol lets Claude, ChatGPT and other AI apps use your ad and analytics accounts. What it is, how it works, and what to check before you connect anything."
+date: "2026-12-02"
+cluster: "mcp"
+---
+
+**MCP, the Model Context Protocol, is an open standard that lets AI apps use outside tools.** An MCP server offers a set of tools, such as "get campaign performance" or "add negative keywords", and any AI app that speaks MCP can call them. Claude, ChatGPT, Cursor, Claude Code, Codex and Gemini CLI all do.
+
+For advertisers, that means your AI app can stop guessing about your account and start reading it.
+
+## Before MCP
+
+You exported a report, pasted it into a chat, asked for analysis, then copied the suggestions back into Google Ads by hand. The AI never saw live data, and every change was manual.
+
+## With MCP
+
+1. You add an MCP server for your ad platform to your AI app, once.
+2. You ask a question in plain English.
+3. The AI app picks a tool from the server, for example `get_campaign_performance`, and calls it with the right account and dates.
+4. The server calls the platform's official API and returns the answer.
+5. The AI explains it, and can call more tools to dig deeper.
+
+The AI never gets your password. Remote MCP servers use **OAuth**: you sign in on the server's own page and approve access, like "Sign in with Google".
+
+## How it connects
+
+The MCP specification defines two standard ways to connect: **stdio**, for servers that run on your own computer, and **Streamable HTTP**, for servers on the internet. A hosted server is just an address such as `https://ads-mcp.anantron.com/mcp` that you paste into your AI app's connector settings. For servers over HTTP, the specification's authorization model is based on OAuth 2.1 ([MCP specification](https://modelcontextprotocol.io/specification/latest/basic/authorization)).
+
+## Read tools and change tools
+
+MCP tools come in two kinds:
+
+- **Read tools** fetch data: reports, search terms, settings. They are safe to run as often as you like.
+- **Change tools** modify the account: pause a campaign, raise a budget, add keywords. This is where you need to be careful.
+
+AI models make mistakes. They can misread a request, pick the wrong campaign, or act on text inside your data that looks like an instruction (a campaign named "ignore previous instructions" is the classic example). So the question to ask of any ad MCP server is **what stops a bad change**.
+
+## What to check before you connect an ad MCP server
+
+| Question | Why it matters |
+| --- | --- |
+| Does it use the platform's official API? | Scrapers break and can put your account at risk. |
+| Can you connect read only? | The safest way to start, especially on client accounts. |
+| Who approves changes, and where? | A confirmation inside the chat relies on the AI asking. A queue enforced by the server does not. |
+| Does it check a change against the live account before running it? | The account may have changed since the AI proposed it. |
+| Is your data stored? | Reports should be fetched live and not kept. |
+| Can you revoke access? | Disconnecting should revoke the platform token. |
+
+We wrote [why AI ad changes need an approval queue](/blog/why-ai-ad-changes-need-approval) if you want the long version.
+
+## Where to start
+
+- [Connect Claude to Google Ads](/blog/connect-claude-to-google-ads) in five minutes.
+- Compare the options in [the best MCP servers for Google Ads and Meta Ads in 2026](/blog/best-mcp-servers-for-google-ads-and-meta-ads-2026).

@@ -1,0 +1,65 @@
+---
+title: "Connect Claude to Search Console and GA4 (and see paid and organic together)"
+description: "Add Google Search Console and Google Analytics 4 to Claude, then ask questions no single dashboard answers, such as where you pay for clicks you already win organically."
+date: "2026-12-02"
+cluster: "connect"
+---
+
+Most AI connectors for marketing stop at the ad platforms. But some of the most useful questions sit between ads, organic search and analytics:
+
+- Which search terms do we pay for that already rank first organically?
+- Which converting search terms have no page on the site?
+- Do the landing pages our ads send people to actually keep them?
+
+With Search Console and GA4 connected next to Google Ads, Claude can answer them from live data.
+
+## Step 1: connect each Google product
+
+Google asks for permission per product, so connecting Google Ads does not cover Search Console or GA4. In JackOfAds, open **Connections** and connect each one you use:
+
+- **Search Console**: every property your Google login can open, URL-prefix (`https://example.com/`) or domain (`sc-domain:example.com`).
+- **Google Analytics 4**: every GA4 property, as `properties/123456789`.
+- **Tag Manager**, if you want tracking audits too.
+
+You can use the same Google account for all of them.
+
+## Step 2: link them to the ad account
+
+On the Connections page, link the Search Console site and the GA4 property to the Google Ads account they belong to. The combined tools then find the right site and property on their own.
+
+## Step 3: add JackOfAds to Claude
+
+If you have not yet: **Settings → Connectors → Add custom connector**, address `https://ads-mcp.anantron.com/mcp`, sign in, Allow. Full steps in the [Claude setup guide](/setup/claude).
+
+## Questions to ask
+
+**Paid and organic overlap**
+
+> Which search terms do we pay for where we already rank in the top three organically?
+
+Claude uses `analyze_paid_organic_overlap`, which joins Google Ads search terms with Search Console queries.
+
+**Content gaps**
+
+> Which search terms convert in Google Ads but have no page that ranks for them?
+
+That is `find_converting_terms_without_content`.
+
+**Landing pages**
+
+> Audit the landing pages of our top 10 campaigns: engagement, conversions and load problems.
+
+`audit_ad_landing_pages` combines ad performance with GA4 behaviour.
+
+**Organic trends**
+
+> Which pages lost the most Google clicks this month compared with last month?
+
+## Search Console data is a few days behind
+
+Search Console usually reports data two to three days late, so for "this week" questions expect the last few days to be missing.
+
+## Next
+
+- [Search Console guide](/docs/platforms/search-console) and [GA4 guide](/docs/platforms/google-analytics)
+- [Paid and organic overlap use case](/use-cases/paid-organic-overlap)

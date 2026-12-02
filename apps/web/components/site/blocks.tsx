@@ -94,7 +94,7 @@ export function ToolCatalog({ platform }: { platform: Platform }) {
 /** Links to the setup guide for each AI app; with a platform, to the platform × app pages. */
 export function ClientGrid({ platform }: { platform?: Platform }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {CLIENTS.map((c) => (
         <Link
           key={c.key}

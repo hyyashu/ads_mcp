@@ -1,0 +1,64 @@
+---
+title: "How to connect Claude to Google Ads"
+description: "Give Claude live access to your Google Ads accounts in about five minutes, ask for reports in plain English, and approve every change it proposes."
+date: "2026-12-02"
+cluster: "connect"
+---
+
+Claude can read your Google Ads account, explain what changed, find wasted spend and propose fixes, once it has a way to reach the Google Ads API. That way is an **MCP server**: a connector that gives Claude tools it can call. This guide uses JackOfAds, a hosted MCP server for Google Ads, but the steps in Claude are the same for any remote MCP connector.
+
+## What you need
+
+- A Claude plan that supports custom connectors.
+- A Google account that can open the Google Ads account, directly or through a manager (MCC) account.
+- Five minutes.
+
+## Step 1: connect Google Ads to JackOfAds
+
+1. [Create a JackOfAds account](/signup).
+2. Open **Connections** in the dashboard and choose **Connect** next to Google Ads.
+3. Choose **Read only** if you only want reports, or **Allow changes** if you want Claude to propose changes.
+4. Sign in with Google and allow access. Every account that login can open is connected.
+
+JackOfAds never sees your Google password. It receives a token from Google, stored encrypted, which you can revoke at any time.
+
+## Step 2: add the connector in Claude
+
+1. In Claude, open **Settings → Connectors** and choose **Add custom connector**.
+2. Name it JackOfAds and paste the address: `https://ads-mcp.anantron.com/mcp`
+3. Claude opens a sign-in page. Sign in to JackOfAds and choose **Allow**.
+4. In a new chat, turn JackOfAds on from the tools menu.
+
+On Team and Enterprise plans an owner may need to add the connector for the organisation first. The [Claude setup guide](/setup/claude) has screenshots of each step.
+
+## Step 3: ask
+
+Start with questions that read data. These run straight away:
+
+- *Which campaigns spent the most last month, and what did they convert?*
+- *Which search terms wasted money in the last 30 days?*
+- *Why did cost per conversion jump on the Brand campaign this week?*
+
+Claude picks the right tools on its own, for example `get_campaign_performance`, `analyze_wasted_spend` or `explain_performance_anomaly`, and answers from live data.
+
+## Step 4: let Claude propose changes, and approve them
+
+Now ask for a change:
+
+> Block the five worst wasted search terms as phrase-match negatives.
+
+Claude calls `add_negative_keywords`. Nothing changes yet. JackOfAds reads the live account, records exactly what would change, asks Google to check the request without applying it, and puts it in your **Approvals** queue. Claude tells you it is pending.
+
+Open Approvals in the dashboard, check the before and after, and approve. Only then does the change run, once. Claude cannot approve its own changes. [How approvals work](/docs/concepts/approvals).
+
+## What Claude can and cannot do here
+
+With Google Ads connected, Claude has 219 tools: reporting on campaigns, keywords, search terms, Performance Max, assets and conversions, and changes to campaigns, ad groups, ads, keywords, budgets, bids and more. The [Google Ads tool reference](/docs/tools/google-ads) lists every one.
+
+Some Google Ads API features need a higher API access level than a new developer token has, Keyword Planner for example; those tools say so when Google refuses them.
+
+## Next
+
+- [Connect ChatGPT to Google Ads](/blog/connect-chatgpt-to-google-ads)
+- [Add Search Console and GA4 to the same chat](/blog/connect-claude-to-search-console-and-ga4)
+- [Free ROAS calculator](/calculators/roas-calculator)

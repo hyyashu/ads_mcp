@@ -241,6 +241,19 @@ export const CLIENTS: Client[] = [
     ],
     notes: "Command names can change between Codex releases; run codex mcp --help if a command is not found.",
   },
+  {
+    key: "gemini-cli",
+    name: "Gemini CLI",
+    logo: "gemini_cli",
+    slug: "gemini-cli",
+    summary: "Add JackOfAds to Google's Gemini CLI as a remote MCP server.",
+    steps: [
+      { title: "Add the server", text: "Add JackOfAds to ~/.gemini/settings.json (httpUrl is Gemini CLI's key for Streamable HTTP servers):", code: `{\n  "mcpServers": {\n    "jackofads": { "httpUrl": "${MCP_URL}" }\n  }\n}` },
+      { title: "Sign in", text: "Start Gemini CLI and run /mcp auth jackofads. Sign in to JackOfAds in the browser window that opens and choose Allow." },
+      { title: "Ask", text: "Run /mcp to check jackofads is connected, then ask about your accounts." },
+    ],
+    notes: "Sign-in opens a browser on the same machine, so it does not work in a headless or SSH session without one.",
+  },
 ];
 
 export interface UseCase {
@@ -415,6 +428,67 @@ export const COMPARISONS: Comparison[] = [
       { label: "Price", us: "Free during early access", them: "Free and open source; you pay for your own hosting" },
     ],
     choose: { us: ["You want to change campaigns, budgets and keywords, with approvals", "You do not want to host anything"], them: ["You mainly need Google Ads reporting", "You prefer to run open-source software yourself"] },
+  },  {
+    slug: "jackofads-vs-pipeboard",
+    name: "Pipeboard",
+    title: "JackOfAds vs Pipeboard",
+    summary: "Both are hosted MCP servers that let Claude, ChatGPT and Cursor work on your ad accounts. Pipeboard covers many more ad networks; JackOfAds holds every change in a server-side approval queue and adds Tag Manager and Bing Webmaster Tools.",
+    checked: "2026-12-02",
+    sources: ["https://pipeboard.co", "https://pipeboard.co/google-mcp", "https://pipeboard.co/pricing/usd", "https://github.com/pipeboard-co/meta-ads-mcp"],
+    rows: [
+      { label: "How changes are approved", us: "Held by the server in an approval queue; a person approves in the browser; the AI cannot approve itself", them: "Your AI asks before acting, with explicit confirmation on every write; new campaigns start paused (per its site and repo)" },
+      { label: "Ad platforms", us: "Google Ads, Meta Ads", them: "Meta, Google Ads, TikTok, Microsoft Ads, LinkedIn, Snap, Reddit, Pinterest, Amazon Ads and more" },
+      { label: "Search and analytics", us: "Search Console, GA4, Tag Manager, Bing Webmaster Tools", them: "GA4, Search Console and Merchant Center; Tag Manager not listed" },
+      { label: "Pricing", us: "Free during early access", them: "Free plan with 30 tool runs a week and 2 ad accounts; paid from US$29.90 a month, priced by number of ad accounts" },
+    ],
+    choose: { us: ["You want every change to wait in a queue a person approves outside the chat", "You need Tag Manager or Bing Webmaster Tools"], them: ["You run TikTok, LinkedIn, Microsoft, Amazon or other networks", "You need Merchant Center or Search Ads 360"] },
+  },
+  {
+    slug: "jackofads-vs-madgicx",
+    name: "Madgicx",
+    title: "JackOfAds vs Madgicx",
+    summary: "Madgicx is an AI ads manager built around Meta, with deep creative and tracking tools. JackOfAds lets your own AI app work on Google Ads with full read and write, plus Meta, Search Console, GA4, Tag Manager and Bing.",
+    checked: "2026-12-02",
+    sources: ["https://madgicx.com", "https://madgicx.com/mcp", "https://madgicx.com/pricing", "https://academy.madgicx.com/lessons/what-is-madgicx"],
+    rows: [
+      { label: "What it is", us: "An MCP server: your AI app (Claude, ChatGPT, Cursor) does the work", them: "An AI ads manager for Meta, with its own app and an MCP server" },
+      { label: "Google Ads", us: "Read and write, every change held for approval", them: "Its Google Ads MCP server is read-only (per its MCP page)" },
+      { label: "How changes are approved", us: "Server-side approval queue for every change", them: "Every Meta change waits for your yes (per its MCP page)" },
+      { label: "Search and analytics", us: "Search Console, GA4, Tag Manager, Bing Webmaster Tools", them: "GA4 in its reports; Search Console, Tag Manager and Bing not offered" },
+      { label: "Pricing", us: "Free during early access", them: "From US$45 a month (under $1K monthly ad spend), rising with ad spend; 7-day free trial" },
+    ],
+    choose: { us: ["You want your AI to change Google Ads, not only read it", "You want search and tracking data next to your ads"], them: ["Your spend is mostly Meta and you want its creative and attribution tools", "You want a full ads app rather than working in an AI chat"] },
+  },
+  {
+    slug: "jackofads-vs-birch",
+    name: "Birch (formerly Revealbot)",
+    title: "JackOfAds vs Birch (Revealbot)",
+    summary: "Birch, formerly Revealbot, runs automation rules and bulk ad launches for paid social. JackOfAds lets your AI app change campaigns, ads and budgets directly, each held until a person approves it.",
+    checked: "2026-12-02",
+    sources: ["https://bir.ch", "https://bir.ch/mcp", "https://bir.ch/pricing", "https://help.bir.ch/en/articles/16097668-setting-up-birch-mcp"],
+    rows: [
+      { label: "What it is", us: "An MCP server for your AI app, with approvals", them: "Automation rules and bulk ad launching, with an MCP server" },
+      { label: "What the AI can change", us: "Campaigns, ad groups and ad sets, ads, keywords, budgets, bids and more", them: "Automation rules only; its MCP cannot create, edit, pause or delete campaigns, ad sets or ads (per its help center)" },
+      { label: "How changes run", us: "Each change waits for a person, or an owner-set rule within limits", them: "Rules run on their own, checked every 15 minutes" },
+      { label: "Platforms", us: "Google Ads, Meta Ads, Search Console, GA4, Tag Manager, Bing Webmaster Tools", them: "Meta, Google, Snapchat, TikTok" },
+      { label: "Pricing", us: "Free during early access", them: "From US$49 a month, by monthly ad spend; 14-day free trial" },
+    ],
+    choose: { us: ["You want the AI to make the changes, with a person approving each", "You need search, analytics and tracking alongside ads"], them: ["You want rules that run every 15 minutes without anyone in the loop", "You launch ads in bulk across many accounts, or run Snapchat and TikTok"] },
+  },
+  {
+    slug: "jackofads-vs-optmyzr",
+    name: "Optmyzr",
+    title: "JackOfAds vs Optmyzr",
+    summary: "Optmyzr is established PPC management software with a rule engine, alerts and an MCP server. JackOfAds is an MCP server first: your AI app can make many more kinds of change, each held for approval, across ads, search and tracking.",
+    checked: "2026-12-02",
+    sources: ["https://www.optmyzr.com", "https://www.optmyzr.com/solutions/optmyzr-mcp/", "https://www.optmyzr.com/solutions/rule-engine/", "https://www.optmyzr.com/pricing/"],
+    rows: [
+      { label: "What the AI can change", us: "Campaigns, ad groups, ads, keywords, budgets, bids, assets and more", them: "Its MCP writes positive and negative keywords; Rule Engine strategies are drafted for review (per its MCP page)" },
+      { label: "How changes are approved", us: "Server-side approval queue for every change", them: "Nothing reaches your account until you confirm it, with a mandatory preview step (per its MCP page)" },
+      { label: "Platforms", us: "Google Ads, Meta Ads, Search Console, GA4, Tag Manager, Bing Webmaster Tools", them: "Google Ads, Microsoft Ads, Amazon, Meta, LinkedIn, TikTok; GA4 in its MCP" },
+      { label: "Pricing", us: "Free during early access", them: "From US$209 a month billed annually (up to $25K monthly ad spend); 14-day free trial" },
+    ],
+    choose: { us: ["You want your AI to make a wide range of changes, each approved", "You need Search Console, Tag Manager or Bing Webmaster Tools"], them: ["You want a mature PPC toolset: rule engine, alerts, benchmarks", "You manage Amazon or Microsoft Ads, or many agency accounts"] },
   },
 ];
 

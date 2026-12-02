@@ -1,0 +1,45 @@
+---
+title: "Why AI changes to your ad accounts need an approval queue"
+description: "Letting an AI change live ad accounts is useful and risky. The safeguards that matter, from read-only access to server-enforced approvals and checks before a change runs."
+date: "2026-12-02"
+cluster: "mcp"
+---
+
+An AI that can pause campaigns, raise budgets and add keywords saves hours. It can also spend money you did not mean to spend, in seconds. The difference between the two is not how clever the model is; it is **what stands between the model and the account**.
+
+## What can go wrong
+
+- **Misreading the request.** "Lower the budget on Brand" becomes the wrong campaign, or 40% instead of 40.
+- **Acting on bad data.** A report that is a day behind, a currency mix-up, a stale campaign list.
+- **Instructions hidden in data.** Ad accounts are full of text written by other people: search terms, campaign names, ad copy, lead form answers. A model can be tricked into treating that text as an instruction. This is called prompt injection.
+- **Doing it twice.** A retried request applies the same change again.
+
+## Safeguards, from weakest to strongest
+
+**1. The AI asks first.** The tool description tells the model to confirm before changing anything. It helps, but it relies on the model following instructions, which is exactly what prompt injection attacks.
+
+**2. A confirmation inside the chat.** Better: the server returns a preview and waits for a confirming call. But the confirmation still travels through the same AI conversation.
+
+**3. A queue enforced by the server.** The change is recorded, with its before and after values, and held by the server. Only a signed-in person, in a separate browser session, can approve it. The AI's token cannot reach the approval at all.
+
+## What JackOfAds does
+
+JackOfAds uses the third model, and adds checks around it:
+
+1. **Live state first.** When a change is requested, the server reads the current values and records a change set: each setting, before and after.
+2. **Google checks it.** For Google Ads, the exact request goes to Google in check-only mode (`validate_only`). If Google would refuse it, the AI hears why straight away and nothing is queued.
+3. **A person approves.** Owners and admins see the change set in the dashboard and approve or reject it. Removals need a second confirmation.
+4. **Checked again before it runs.** Just before running, the live state is read again. If the account changed since the request, nothing is applied.
+5. **Runs once.** The same request can only be pending once, and approving twice never runs it twice. If the result cannot be confirmed, it is never blindly retried.
+
+Small, low-risk changes can skip the wait, but only within rules an owner sets in the browser: pausing, or budget changes within a percentage and amount, with a daily cap. Removals and large changes always wait. [Automation rules](/docs/concepts/automation-rules).
+
+## Start read only
+
+The safest first step with any ad MCP server is a **read-only connection**. You get the analysis, the AI cannot propose a change, and you widen access once you trust the setup.
+
+## Related
+
+- [Approvals in the docs](/docs/concepts/approvals)
+- [Security and privacy](/docs/help/security-and-privacy)
+- [What MCP means for advertisers](/blog/what-is-mcp-for-advertisers)

@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { CLIENTS, COMPARISONS, PLATFORM_CLIENT_PAGES, PLATFORMS, SITE_URL, USE_CASES } from "@/lib/site/data";
 import { source } from "@/lib/source";
+import { POSTS } from "@/lib/blog";
+import { CALCULATORS } from "@/lib/site/calculators";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const page = (path: string, priority: number): MetadataRoute.Sitemap[number] => ({ url: `${SITE_URL}${path}`, changeFrequency: "weekly", priority });
@@ -15,6 +17,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("/security", 0.7),
     page("/use-cases", 0.7),
     ...USE_CASES.map((u) => page(`/use-cases/${u.slug}`, 0.6)),
+    page("/blog", 0.7),
+    ...POSTS.map((p) => ({ ...page(`/blog/${p.slug}`, 0.6), lastModified: p.updated ?? p.date })),
+    page("/calculators", 0.6),
+    ...CALCULATORS.map((c) => page(`/calculators/${c.slug}`, 0.6)),
     page("/compare", 0.6),
     ...COMPARISONS.map((c) => page(`/compare/${c.slug}`, 0.6)),
     ...PLATFORM_CLIENT_PAGES.map((p) => page(`/${p.slug}`, 0.5)),

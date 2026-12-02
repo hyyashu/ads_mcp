@@ -1,0 +1,45 @@
+---
+title: "Gemini CLI"
+description: "Add JackOfAds to Google's Gemini CLI as a remote MCP server and ask about your ad and search accounts in the terminal."
+icon: "gemini_cli"
+---
+
+<Steps>
+<Step>
+
+### Add the server
+
+Add JackOfAds to `~/.gemini/settings.json`. Gemini CLI uses `httpUrl` for servers that speak Streamable HTTP:
+
+```json
+{
+  "mcpServers": {
+    "jackofads": { "httpUrl": "https://ads-mcp.anantron.com/mcp" }
+  }
+}
+```
+
+</Step>
+<Step>
+
+### Sign in
+
+Start Gemini CLI and run:
+
+```text
+/mcp auth jackofads
+```
+
+Sign in to JackOfAds in the browser window that opens and choose **Allow**.
+
+</Step>
+<Step>
+
+### Ask
+
+Run `/mcp` to check that jackofads is connected and see its tools, then ask about your accounts.
+
+</Step>
+</Steps>
+
+<Callout>Sign-in opens a browser on the same machine, so it does not work in a headless or SSH session without one.</Callout>

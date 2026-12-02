@@ -1,0 +1,50 @@
+---
+title: "Google Ads MCP server: official, open source or hosted?"
+description: "Your options for connecting Claude or ChatGPT to Google Ads through MCP: Google's own open-source server, community servers and hosted services, and how they differ on changes and approvals."
+date: "2026-12-02"
+cluster: "mcp"
+---
+
+If you search for a "Google Ads MCP server", you find three kinds of option. They differ less in what they can read, since they all use the Google Ads API, than in **how you run them** and **what they can change**.
+
+*Checked on 2 December 2026. We make JackOfAds, one of the hosted options.*
+
+## 1. Google's official server
+
+Google publishes an open-source Google Ads MCP server at [github.com/googleads/google-ads-mcp](https://github.com/googleads/google-ads-mcp), under the Apache-2.0 licence.
+
+- **You run it yourself**, locally over stdio, or remotely over Streamable HTTP with an OAuth proxy in Docker or on Google Cloud Run. Google does not host it for you.
+- **Mostly reporting.** It runs any GAQL query and lists accessible accounts. Its write tools are limited to creating assets, uploading videos and managing labels; it does not edit campaigns, budgets or keywords.
+- **Guarded writes.** Its README describes a two-step "Propose & Confirm" flow: a proposal runs with `validate_only` and returns a checksum, and the change runs only when confirmed with the same parameters and that checksum. Writes can be switched off for a strictly read-only deployment.
+
+Choose it if you mainly need reporting, are comfortable running your own server and Google Cloud credentials, and want open source.
+
+## 2. Hosted services
+
+Hosted servers give you an address to paste into your AI app, so there is nothing to run. Several cover Google Ads, each with its own approach to changes (as their sites describe them):
+
+- **JackOfAds**: 219 Google Ads tools, reads and changes, with every change held in a server-side approval queue that a person approves in the browser. Google checks each change with `validate_only` when it is proposed. Also Meta Ads, Search Console, GA4, Tag Manager and Bing Webmaster Tools. Free during early access.
+- **Pipeboard**: many ad networks; "explicit confirmation on every write", new campaigns start paused. Free plan with 30 tool runs a week; paid from US$29.90 a month ([pricing](https://pipeboard.co/pricing/usd)).
+- **Adspirer**: Google, Meta, LinkedIn, TikTok, Amazon and more; "every high-impact change stays yours to approve". Free tier of 15 tasks a month; paid from $40 a month ([pricing](https://www.adspirer.com/pricing)).
+- **NotFair**: "Your AI proposes each change. You approve it before it runs," with out-of-range bid and budget changes rejected server-side ([pricing](https://notfair.co/pricing)).
+
+## 3. Self-hosted community servers
+
+There are also open-source servers you run yourself. Check the licence: some, such as Pipeboard's Meta Ads server, use the Business Source License, which restricts running them as a competing hosted service.
+
+## How to choose
+
+| If you want... | Pick |
+| --- | --- |
+| Reporting only, open source, your own infrastructure | Google's official server |
+| Changes to campaigns, budgets and keywords without hosting anything | A hosted service |
+| Every change held until a person approves it outside the chat | One with a server-side approval queue |
+| Ads plus Search Console, GA4 and Tag Manager in one connector | A service that covers them |
+
+Whatever you choose, start **read only** and widen access once you trust the setup.
+
+## Related
+
+- [What MCP means for advertisers](/blog/what-is-mcp-for-advertisers)
+- [JackOfAds vs Google's Google Ads MCP server](/compare/jackofads-vs-google-ads-mcp)
+- [Google Ads tool reference](/docs/tools/google-ads)

@@ -325,6 +325,8 @@ export default function Home() {
             <a href="/docs">Docs</a>
             <a href="/docs">Setup guides</a>
             <a href="/use-cases">Use cases</a>
+            <a href="/blog">Blog</a>
+            <a href="/calculators">Free calculators</a>
           </div>
           <div>
             <p className="h4">Company</p>

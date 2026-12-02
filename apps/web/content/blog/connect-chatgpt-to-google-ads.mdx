@@ -1,0 +1,48 @@
+---
+title: "How to connect ChatGPT to Google Ads"
+description: "Add a Google Ads connector to ChatGPT, ask for live reports, and keep every change behind an approval step."
+date: "2026-12-02"
+cluster: "connect"
+---
+
+ChatGPT can work with your Google Ads account through a **custom connector**, which is ChatGPT's name for a remote MCP server. Once it is added, you can ask ChatGPT for reports and fixes in plain English, and it calls the Google Ads API for you. This guide uses JackOfAds as the connector.
+
+## What you need
+
+- A ChatGPT plan that supports custom connectors. Connectors that can make changes need **Developer mode**, under Settings → Apps & Connectors → Advanced settings.
+- A Google account with access to the ad account.
+
+## Step 1: connect Google Ads to JackOfAds
+
+1. [Create a JackOfAds account](/signup) and open **Connections**.
+2. Choose **Connect** next to Google Ads, pick **Read only** or **Allow changes**, and sign in with Google.
+
+## Step 2: create the connector in ChatGPT
+
+1. Open **Settings → Apps & Connectors**.
+2. Choose **Create**, name it JackOfAds, and paste `https://ads-mcp.anantron.com/mcp` as the address.
+3. Choose **OAuth** as the authentication.
+4. Sign in to JackOfAds when asked, and choose **Allow**.
+5. Start a new chat and select JackOfAds.
+
+ChatGPT's menus change often. If a step looks different, look for custom connectors or apps in Settings. The [ChatGPT setup guide](/setup/chatgpt) is kept up to date.
+
+## Step 3: ask for reports
+
+- *Show last week's spend, clicks and conversions by campaign.*
+- *Which keywords have a cost per conversion above 50 this month?*
+- *List Performance Max search terms for the Spring Sale campaign.*
+
+## Step 4: changes wait for you
+
+When you ask ChatGPT to change something, for example *lower the budget of the Generic campaign to 40 a day*, JackOfAds holds the change in an approval queue with the exact before and after. You approve it in the browser; ChatGPT cannot approve it for you. Owners can let small changes such as pausing apply on their own with [automation rules](/docs/concepts/automation-rules).
+
+## Read only is a good first step
+
+If you are trying this on a client account, connect it **read only** first. Change tools are then not even offered to ChatGPT, so it can analyse but never propose a change. You can reconnect with changes allowed later.
+
+## Next
+
+- [How to connect Claude to Google Ads](/blog/connect-claude-to-google-ads)
+- [What MCP means for advertisers](/blog/what-is-mcp-for-advertisers)
+- [Wasted ad spend calculator](/calculators/wasted-ad-spend-calculator)

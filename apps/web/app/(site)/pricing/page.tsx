@@ -35,7 +35,7 @@ export default function PricingPage() {
                 "Unlimited approvals and the full activity log",
                 "Automation rules for small, low-risk changes",
                 "Team members with owner, admin and member roles",
-                "Works in Claude, ChatGPT, Cursor, Claude Code, Codex and any MCP client",
+                "Works in Claude, ChatGPT, Cursor, Claude Code, Codex, Gemini CLI and any MCP client",
               ]}
             />
             <Link href="/signup" className="inline-flex w-fit items-center gap-2 rounded-xl border-4 border-border bg-brand px-5 py-2.5 font-medium text-on-brand hover:bg-ink hover:text-bg">

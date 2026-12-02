@@ -1,0 +1,87 @@
+---
+title: "The best MCP servers for Google Ads and Meta Ads in 2026"
+description: "An honest round-up of the MCP servers that connect Claude, ChatGPT and other AI apps to Google Ads and Meta Ads: official, hosted and self-hosted, with how each handles changes and what it costs."
+date: "2026-12-02"
+cluster: "best"
+---
+
+*Checked against each product's own site or repository on 2 December 2026. Prices and features change; follow the links for the latest. We make JackOfAds, and we have tried to describe every option, including ours, by what its own pages say.*
+
+An MCP server lets your AI app read and, sometimes, change your ad accounts. The options differ on four things: **who hosts it**, **which platforms it covers**, **what it can change**, and **how changes are controlled**.
+
+## At a glance
+
+| Server | Hosted | Platforms | Changes | How changes are controlled | Price |
+| --- | --- | --- | --- | --- | --- |
+| Google Ads MCP (official) | You host | Google Ads | Assets, video, labels only | Propose and confirm with a checksum | Free, open source |
+| Meta Ads MCP (official) | Meta hosts | Meta | Campaigns, ad sets, ads | Rules define what an agent can do | No price published |
+| JackOfAds | Hosted | Google Ads, Meta, Search Console, GA4, Tag Manager, Bing | Yes | Server-side approval queue | Free in early access |
+| Pipeboard | Hosted | Meta, Google Ads, TikTok, LinkedIn and more | Yes | Confirmation on every write | Free plan; from US$29.90/mo |
+| Adspirer | Hosted | Google, Meta, LinkedIn, TikTok, Amazon and more | Yes | High-impact changes need approval | Free 15 tasks/mo; from $40/mo |
+| NotFair | Hosted | Google, Meta, X, LinkedIn, Reddit, TikTok and more | Yes | You approve each change; limits enforced server-side | Free 300 operations/mo; paid ~$79/mo annual |
+| Windsor.ai | Hosted | Google Ads, Meta and many data sources | Yes | New items created paused | Free plan; from $19/mo annual |
+| Supermetrics MCP | Hosted | Many ad platforms | Reads data | Not applicable | Included in plans with Data API access |
+
+## Official servers
+
+### Google Ads MCP server (Google)
+
+Google's [open-source server](https://github.com/googleads/google-ads-mcp) (Apache-2.0) runs GAQL queries and lists accounts. Its few write tools create assets, upload videos and manage labels, guarded by a "Propose & Confirm" flow that validates first and confirms with a checksum. It cannot change campaigns, budgets or keywords. You run it yourself, locally or on your own cloud.
+
+**Best for:** reporting, open source, your own infrastructure.
+
+### Meta Ads MCP server (Meta)
+
+Meta now hosts its own server at `mcp.facebook.com/ads`. Its documentation says it can "create, edit, and delete campaigns, ad sets, and ads", plus audiences, catalogs and reporting, and that "rules define the actions an AI agent can and cannot take" on an ad account. Meta's blog says access is "gradually rolling out" ([announcement](https://developers.facebook.com/blog/post/2026/07/16/meta-ads-mcp-server/), [docs](https://developers.facebook.com/documentation/ads-commerce/ads-ai-connectors/ads-mcp-server/ads-mcp-server-overview)).
+
+**Best for:** Meta-only teams who want Meta's own server.
+
+## Hosted servers
+
+### JackOfAds
+
+219 Google Ads tools plus Meta Ads, Search Console, GA4, Tag Manager and Bing Webmaster Tools, 383 tools in all. Every change is held in an approval queue enforced by the server and approved by a person in the browser; the AI cannot approve itself. Google Ads changes are checked by Google (`validate_only`) when proposed, and every change is checked against the live account again before it runs. Free during early access.
+
+**Best for:** teams who want ads, organic search and tracking in one connector, and a strict approval step.
+
+### Pipeboard
+
+A hosted connector for Meta, Google Ads, TikTok, Microsoft Ads, LinkedIn, Snap, Reddit, Pinterest, Amazon and more, plus GA4, Search Console and Merchant Center. Its site says it is "human-in-the-loop by design", with confirmation on every write, and new campaigns start paused. Free plan with 30 tool runs a week and 2 ad accounts; paid plans from US$29.90 a month ([pricing](https://pipeboard.co/pricing/usd)).
+
+**Best for:** many ad networks in one connector.
+
+### Adspirer
+
+Google Ads (including Shopping), Meta (including catalogs), LinkedIn, TikTok, Amazon and ChatGPT Ads. Its site says "every high-impact change stays yours to approve" and new campaigns stay paused. Free tier of 15 tasks a month; paid plans from $40 a month ([pricing](https://www.adspirer.com/pricing)).
+
+**Best for:** Amazon, LinkedIn or TikTok alongside Google and Meta.
+
+### NotFair
+
+Google, Meta, X, LinkedIn, Reddit and TikTok ads, plus Search Console, GA4, WordPress and GoHighLevel. "Your AI proposes each change. You approve it before it runs," and out-of-range bid and budget changes are rejected server-side. Free tier of 300 operations a month; Growth at $950 a year ([pricing](https://notfair.co/pricing)).
+
+**Best for:** a wide mix of ad, site and CRM tools.
+
+### Windsor.ai
+
+Windsor's Google Ads MCP offers read and write access and creates new campaigns, ad groups and ads paused; its page describes no approval step and notes some changes have no built-in undo. Included in every plan, including a free plan with one data source ([details](https://windsor.ai/connect/google-ads-mcp/)).
+
+**Best for:** teams already using Windsor for data.
+
+### Supermetrics MCP
+
+Brings data from Google, Meta, LinkedIn, TikTok, Microsoft, Pinterest and Snapchat Ads into AI apps. Its page describes reading data, not making changes. Included in Supermetrics plans with Data API access, with a 14-day free trial ([details](https://supermetrics.com/products/supermetrics-mcp)).
+
+**Best for:** cross-platform reporting, no changes.
+
+## How to choose
+
+1. **Reporting only?** Google's official server, Supermetrics, or any hosted option connected read only.
+2. **Changes?** Look at *where* the approval happens. A confirmation in the chat depends on the AI; a queue enforced by the server does not. [Why it matters](/blog/why-ai-ad-changes-need-approval).
+3. **Which platforms?** Count the ones you actually run, including search and analytics.
+4. **Start read only**, whatever you pick.
+
+## Related
+
+- [Google Ads MCP server: official, open source or hosted?](/blog/google-ads-mcp-server-options)
+- Comparisons: [Pipeboard](/compare/jackofads-vs-pipeboard), [Adspirer](/compare/jackofads-vs-adspirer), [NotFair](/compare/jackofads-vs-notfair), [Google's server](/compare/jackofads-vs-google-ads-mcp)
