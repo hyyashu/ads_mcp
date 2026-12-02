@@ -2,7 +2,9 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { BrandLogo } from "@/components/brand/logos";
-import { CLIENTS, PLATFORMS } from "@/lib/site/data";
+import { CLIENTS, MCP_URL, PLATFORMS } from "@/lib/site/data";
+import { CALCULATORS } from "@/lib/site/calculators";
+import { CopyAddress } from "@/components/site/copy-address";
 
 const NAV = [
   { href: "/#platforms", label: "Platforms" },
@@ -41,47 +43,113 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const link = "rounded-sm text-[15px] text-ink-muted outline-offset-2 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand";
+  const heading = "text-sm font-medium text-ink-strong";
   const col = (title: string, links: { href: string; label: string }[]) => (
-    <div className="grid content-start gap-2.5">
-      <p className="font-medium text-ink">{title}</p>
-      {links.map((l) => (
-        <Link key={l.href} href={l.href} className="text-sm text-ink-muted hover:text-brand">
-          {l.label}
-        </Link>
-      ))}
-    </div>
+    <nav aria-label={title} className="grid content-start gap-3">
+      <p className={heading}>{title}</p>
+      <ul className="grid gap-2.5">
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link href={l.href} className={link}>
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+  /** A column of products with their logos: platforms and AI apps scan faster by logo than by name. */
+  const logoCol = (title: string, items: { href: string; label: string; logo: Parameters<typeof BrandLogo>[0]["name"] }[]) => (
+    <nav aria-label={title} className="grid content-start gap-3">
+      <p className={heading}>{title}</p>
+      <ul className="grid gap-2.5">
+        {items.map((i) => (
+          <li key={i.href}>
+            <Link href={i.href} className={`inline-flex items-center gap-2.5 ${link}`}>
+              <span className="grid w-5 shrink-0 place-items-center">
+                <BrandLogo name={i.logo} size={16} />
+              </span>
+              {i.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
   return (
-    <footer className="border-t bg-bg">
-      <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-14 md:grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))]">
-        <div className="grid content-start gap-3">
-          <Link href="/" className="flex items-center gap-2.5 text-xl font-medium tracking-[-0.8px] text-ink-strong">
+    <footer className="border-t bg-surface-muted/60">
+      {/* Connect strip: the address every AI app needs, and the apps it works in. */}
+      <div className="border-b">
+        <div className="mx-auto grid max-w-[1200px] gap-6 px-4 py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,460px)] md:items-center">
+          <div className="grid gap-3">
+            <p className="text-[22px] leading-snug font-medium tracking-[-0.03em] text-ink-strong">One address connects every AI app</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {CLIENTS.map((c) => (
+                <Link key={c.key} href={`/setup/${c.slug}`} className={`inline-flex items-center gap-1.5 ${link} text-sm`}>
+                  <BrandLogo name={c.logo} size={16} /> {c.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <CopyAddress value={MCP_URL} />
+            <p className="text-sm text-ink-muted">
+              Paste it as a custom connector, then sign in. <Link href="/setup" className="font-medium text-brand hover:text-ink">Setup steps</Link>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 md:grid-cols-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))]">
+        <div className="col-span-2 grid content-start gap-4 md:col-span-3 lg:col-span-1">
+          <Link href="/" className="flex w-fit items-center gap-2.5 text-xl font-medium tracking-[-0.8px] text-ink-strong" aria-label="JackOfAds home">
             <Logo size={28} /> JackOfAds
           </Link>
-          <p className="max-w-[280px] text-sm text-ink-muted">Your AI runs your ads and search accounts. You approve every change.</p>
+          <p className="max-w-[300px] text-[15px] text-ink-muted">Your AI runs your ad and search accounts. Nothing changes until a person approves it.</p>
         </div>
-        {col("Platforms", PLATFORMS.map((p) => ({ href: `/${p.slug}`, label: p.short })))}
-        {col("AI apps", CLIENTS.map((c) => ({ href: `/setup/${c.slug}`, label: c.name })))}
-        {col("Resources", [
+        {logoCol("Platforms", PLATFORMS.map((p) => ({ href: `/${p.slug}`, label: p.short, logo: p.logo })))}
+        {col("Learn", [
           { href: "/setup", label: "Setup" },
           { href: "/docs", label: "Docs" },
+          { href: "/docs/tools", label: "Tool reference" },
           { href: "/use-cases", label: "Use cases" },
           { href: "/blog", label: "Blog" },
-          { href: "/tools", label: "Free tools" },
-          { href: "/compare", label: "Compare" },
+        ])}
+        {col("Free tools", CALCULATORS.map((c) => ({ href: `/tools/${c.slug}`, label: c.name.replace(/ calculator$/, "") })))}
+        {col("Compare", [
+          { href: "/compare", label: "All comparisons" },
           { href: "/alternatives", label: "Alternatives" },
-          { href: "/security", label: "Security" },
-          { href: "/pricing", label: "Pricing" },
+          { href: "/compare/jackofads-vs-adspirer", label: "vs Adspirer" },
+          { href: "/compare/jackofads-vs-pipeboard", label: "vs Pipeboard" },
+          { href: "/compare/jackofads-vs-optmyzr", label: "vs Optmyzr" },
         ])}
         {col("Company", [
+          { href: "/pricing", label: "Pricing" },
+          { href: "/security", label: "Security" },
           { href: "/about", label: "About" },
           { href: "/contact", label: "Contact" },
-          { href: "/privacy", label: "Privacy" },
-          { href: "/terms", label: "Terms" },
-          { href: "/data-deletion", label: "Data deletion" },
+          { href: "/login", label: "Log in" },
         ])}
       </div>
-      <p className="mx-auto max-w-[1200px] px-4 pb-10 text-xs text-ink-subtle">© {new Date().getFullYear()} JackOfAds. Product names and logos are trademarks of their owners.</p>
+
+      <div className="border-t">
+        <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 py-6 text-sm text-ink-subtle md:flex-row md:items-center md:justify-between">
+          <p>© {new Date().getFullYear()} JackOfAds. Product names and logos belong to their owners.</p>
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-2">
+            {[
+              ["/privacy", "Privacy"],
+              ["/terms", "Terms"],
+              ["/data-deletion", "Data deletion"],
+              ["/llms.txt", "llms.txt"],
+            ].map(([href, label]) => (
+              <Link key={href} href={href} className="rounded-sm outline-offset-2 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </div>
     </footer>
   );
 }

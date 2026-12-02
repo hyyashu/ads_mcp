@@ -2,6 +2,7 @@ import { Demo } from "./_components/Demo";
 import { RotatingWord } from "./_components/RotatingWord";
 import s from "./_components/landing.module.css";
 import { BrandLogo, type BrandName } from "@/components/brand/logos";
+import { SiteFooter } from "@/components/site/chrome";
 import { PLATFORMS as SITE_PLATFORMS, TOOL_COUNT, toolsFor, type PlatformKey } from "@/lib/site/data";
 
 /** The app (Hono server) lives at the same origin; these paths are served by it. */
@@ -62,6 +63,7 @@ const FAQ = [
 
 export default function Home() {
   return (
+    <>
     <main>
       <div className={s.announce}>
         <span className={s.newPill}>New</span>
@@ -303,51 +305,9 @@ export default function Home() {
         <div className="cb bottom" style={{ bottom: 0 }} />
       </section>
 
-      <footer className={`container ${s.footer}`}>
-        <div className={s.footBrand}>
-          <a href="/" className={s.logo}>
-            <Logo />
-            <span>JackOfAds</span>
-          </a>
-          <p className="caption">AI ad management with human approval.</p>
-        </div>
-        <nav className={s.footNav} aria-label="Footer">
-          <div>
-            <p className="h4">Product</p>
-            <a href="#platforms">Platforms</a>
-            <a href="/pricing">Pricing</a>
-            <a href="/security">Security</a>
-            <a href="/compare">Compare</a>
-          </div>
-          <div>
-            <p className="h4">Resources</p>
-            <a href="/setup">Setup</a>
-            <a href="/docs">Docs</a>
-            <a href="/docs">Setup guides</a>
-            <a href="/use-cases">Use cases</a>
-            <a href="/blog">Blog</a>
-            <a href="/tools">Free tools</a>
-          </div>
-          <div>
-            <p className="h4">Company</p>
-            <a href="/about">About</a>
-            <a href="/contact">Contact</a>
-          </div>
-          <div>
-            <p className="h4">Legal</p>
-            <a href="/privacy">Privacy</a>
-            <a href="/terms">Terms</a>
-            <a href="/data-deletion">Data deletion</a>
-          </div>
-          <div>
-            <p className="h4">Account</p>
-            <a href={LOGIN}>Log in</a>
-            <a href={SIGNUP}>Start free</a>
-          </div>
-        </nav>
-        <p className={`caption ${s.copy}`}>© {new Date().getFullYear()} JackOfAds</p>
-      </footer>
     </main>
+    <SiteFooter />
+    </>
   );
 }
 
